@@ -183,8 +183,7 @@ public:
     }
 
 	virtual double incremental_eval(list< pair< int, double > >& changes, double angle){
-        std::vector<list < pair<int, double>>>& deltaFM = fm_structure.compute_deltaFM(changes,angle);
-        fm_structure.updateFM(changes, angle, deltaFM);
+        fm_structure.updateFM(fm_structure.compute_deltaFM(changes,angle));
 
         vector< vector<double> > FMM = FM;
         gs=eval(FMM);   
@@ -192,7 +191,7 @@ public:
     }
 
     virtual double get_delta_eval(list< pair< int, double > >& changes, double angle) const { 
-        std::vector<list < pair<int, double>>>& deltaFM = fm_structure.compute_deltaFM(changes,angle);
+        const DeltaFM& deltaFM = fm_structure.compute_deltaFM(changes,angle);
 
         vector< vector<double> > FMM = FM;
        
@@ -207,14 +206,6 @@ public:
 	virtual double get_evaluation(){ return gs; }
 
 
-
-  //Additional functions
-
-    //Return the beamlets sorted by impact on F taking into account the nv worst voxels.
-    //Each returned beamlet is a pair eval,(station, beamlet)
-    virtual multimap < double, pair<int, int>, MagnitudeCompare2 > sorted_beamlets(const Plan& p, double vsize){
-        return multimap < double, pair<int, int>, MagnitudeCompare2 >();
-    }
 
     double gs;
 

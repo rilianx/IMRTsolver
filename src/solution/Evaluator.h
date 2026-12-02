@@ -1,22 +1,15 @@
 /*
- * EvaluatorF.h
+ * Evaluator.h
  *
  *  Created on: 8 may. 2018
  *      Author: iaraya
  */
 
-#include <map>
 #include <unordered_map>
 #include <vector>
 #include <list>
-#include <iterator>
-#include <cmath>
 #include <iostream>
-#include <fstream>
 #include <algorithm>
-#include <set>
-#include <queue>
-#include <functional>
 
 #include "Plan.h"
 #include "Volume.h"
@@ -29,155 +22,89 @@
 using namespace std;
 using namespace maths;
 
-
 namespace imrt {
 
-class Plan; 
+class Plan;
 
-struct pair_hash
-{
-  template <typename T, typename U>
-  std::size_t operator()(const std::pair<T, U> &x) const
-  {
-    return std::hash<T>()(x.first) ^ std::hash<U>()(x.second);
-  }
-};
+// deltaFM[o] = list of (voxel k, dose change) for organ o, sorted by k
+typedef vector< vector< pair<int, double> > > DeltaFM;
 
-
+/* Dose distribution (fluence map) of every organ, shared by all the evaluators.
+ * FM[o][k]: dose received by voxel k of organ o.
+ */
 class FluenceMap{
-
 public:
 	FluenceMap(vector<Volume>& volumes, const Collimator& collimator);
-	virtual ~FluenceMap();
-	void create_voxel2beamlet_list(vector<Volume>& volumes, const Collimator& collimator);
 
-	// Generate the dose distribution matrices Z for each organ
+	// Compute the dose distribution from scratch
 	void computeFM(const Plan& p);
 
-	//Get deltaFM related to the list of changes
-	std::vector<list < pair<int, double>>>& compute_deltaFM(list< pair< int, double > >& changes, double angle) const;
-	std::vector<list < pair<int, double>>>& get_deltaFM() const {return deltaFM;}
-	void updateFM(list< pair< int, double > >& changes, double angle, std::vector<list < pair<int, double>>>& deltaFM);
-	
-	const vector< vector<double> >& getFM() {return FM;}
+	// Dose changes produced by a list of changes (beamlet, delta intensity) in a station (angle).
+	// The returned reference is valid until the next call.
+	const DeltaFM& compute_deltaFM(const list< pair< int, double > >& changes, double angle) const;
+	const DeltaFM& get_deltaFM() const {return deltaFM;}
+
+	void updateFM(const DeltaFM& deltaFM);
+
+	const vector< vector<double> >& getFM() const {return FM;}
 
 	vector< vector<double> > FM;
 
 private:
-	//dose distribution vectors for each organ
-	
-	mutable std::vector<list < pair<int, double>>> deltaFM;
-
-  	vector<Volume>& volumes;
-
-	//number of organs, including the tumor
+	vector<Volume>& volumes;
 	int nb_organs;
-
-	//number of voxels for each organ
 	vector<int> nb_voxels;
 
-  	//voxels[angle][o,k] --> beamlet list (b)
-  	unordered_map < int, unordered_map < pair<int, int>, list <int> , pair_hash > > voxel2beamlet_list;
+	// Sparse deposition by column:
+	// beamlet2voxels[angle][o][b] = (k, dose deposited in voxel k of organ o by beamlet b), sorted by k
+	unordered_map< int, vector< vector< vector< pair<int,double> > > > > beamlet2voxels;
 
-  	//beamlet [angle][b] --> lista de voxels (o,k)
-  	//unordered_map < int, unordered_map <int, multimap<double, pair<int,int> > > > beamlet2voxel_list;
-
-};
-
-
- struct MagnitudeCompare2
- {
-     bool operator()(const double& lhs, const double& rhs) const
-     {
-         return abs(lhs) > abs(rhs);
-     }
-
-     bool operator()(const pair< double, pair<int,int> >& lhs, const pair< double, pair<int,int> >& rhs) const
-     {
-    	 if(abs(lhs.first) > abs(rhs.first)) return true;
-    	 if(abs(lhs.first) == abs(rhs.first)){
-    		 //if(pair_hash()(lhs.second)< pair_hash()(rhs.second)) return true;
-    		 if(lhs.second.first < rhs.second.first) return true;
-    		 if(lhs.second.first == rhs.second.first &&  lhs.second.second < rhs.second.second) return true;
-    	 }
-         return false;
-     }
+	mutable DeltaFM deltaFM;
+	// workspace for compute_deltaFM
+	mutable vector< vector<double> > acc;
+	mutable vector< vector<char> > touched;
 };
 
 /* Abstract Evaluator
  */
-
-
 class Evaluator{
-
-
 public:
-
-	//Constructor of the evaluator.
-	Evaluator(FluenceMap& fm_structure, vector<double> w, vector<double> Zmin, 
-    vector<double> Zmax) : fm_structure(fm_structure), Zmin(Zmin), Zmax(Zmax), w(w), FM(fm_structure.getFM()) { };
-
-
-    FluenceMap& fm_structure;
-    const vector< vector<double> >& FM;
-
-    vector<double> w;
-    vector<double> Zmin;
-    vector<double> Zmax;
-
+	Evaluator(FluenceMap& fm_structure, vector<double> w, vector<double> Zmin,
+	          vector<double> Zmax) : fm_structure(fm_structure), FM(fm_structure.getFM()),
+	          w(w), Zmin(Zmin), Zmax(Zmax) { };
 
 	virtual ~Evaluator() { }
 
-	// Eval the cost F based on the dose deposition matrix Z
+	FluenceMap& fm_structure;
+	const vector< vector<double> >& FM;
+	vector<double> w;
+	vector<double> Zmin;
+	vector<double> Zmax;
+
+	// Compute the fluence map of the plan and evaluate it
 	virtual double eval(const Plan& p)=0;
 
+	// Evaluate the current fluence map
 	virtual double incremental_eval()=0;
 
+	// Update the fluence map with the changes and evaluate it
 	virtual double incremental_eval(list< pair< int, double > >& changes, double angle)=0;
 
-    double get_delta_eval(int angle, int b, double delta_intensity) const{
-			  list< pair< int, double > > changes;
-			  changes.push_back(make_pair(b,delta_intensity));
-			  return  get_delta_eval(changes, angle);
+	double get_delta_eval(int angle, int b, double delta_intensity) const{
+		list< pair< int, double > > changes;
+		changes.push_back(make_pair(b,delta_intensity));
+		return get_delta_eval(changes, angle);
 	}
 
-    virtual double get_delta_eval(list< pair< int, double > >& changes, double angle) const=0;
+	// Change in the evaluation produced by the changes (the fluence map is not modified)
+	virtual double get_delta_eval(list< pair< int, double > >& changes, double angle) const=0;
 
+	// Last computed evaluation
 	virtual double get_evaluation()=0;
 
 	const vector< vector<double> >& get_FM(){return FM;}
-
-
-	void save_sorted_FMs(string filename){
-		vector< vector<double> > sortedFM=FM;
-		for(int i=0; i<sortedFM.size();i++)
-            std::sort(sortedFM[i].begin(), sortedFM[i].end());
-
-		ofstream myfile;
-  		myfile.open (filename);
-  		myfile << "{ \"fmos\":\n[";
-		for(int i=0;i<sortedFM.size();i++){
-			myfile << "[";
-			for(int j=0;j<sortedFM[i].size();j++){
-				myfile << sortedFM[i][j];
-				if(j!=sortedFM[i].size()-1) myfile << ",";
-			}
-			if(i!=sortedFM.size()-1) myfile << "]," << endl;
-			else myfile << "]" << endl;
-		}
-		myfile << "]}\n";
-		myfile.close();	
-	}
-
-	virtual multimap < double, pair<int, int>, MagnitudeCompare2 > sorted_beamlets(const Plan& p, double vsize)=0;
-
-
-
-
-
-
 };
 
 } /* namespace imrt */
 
-#endif /* EVALUATIONFUNCTION_H_ */
+#endif
