@@ -10,6 +10,9 @@ cmake .
 make
 ```
 
+Solo se compila el solver basado en intensidades (`src/main/light_solver.cpp`). El resto de los solvers
+(DAO, ACO, etc.) está en las ramas `master` y `develop` y en la historia de esta rama.
+
 ### Descarga de instancias de prueba
 
 Además puedes descargar instancias de prueba de aquí:
@@ -30,52 +33,59 @@ tar -xzf TRT00X-instances.tar.gz
 ### Ejemplo
 
 ```bash
-./AS --maxeval=10000 --path=. --seed=2 \
---neighborhoods=aperture,intensity     \
+./AS --maxeval=10000 --seed=2 \
+--neighborhoods=aperture,intensity \
 --epsilon=0.0001 \
 --perturbation-size=3 \
 --pr-neigh=0.2,1.0 \
---evals=eval_functions/gs76.txt,eval_functions/gs_oar76.txt --sf=0 --of=1 \
+--evals=eval_functions/gs_ils76.txt,eval_functions/gs_oar76.txt --sf=0 --of=1 \
 --file-coord=data/Equidistantes/equidist-coord.txt \
 --file-dep=data/Equidistantes/equidist00.txt \
 --output-file=convergence_file.txt \
 --output-fm=output/fluence_map_solution.txt
 ```
 
-### Options
+La última línea de la salida estándar es `## Best solution found: <valor>`, el mejor valor de la función objetivo (`--of`).
+
+### Algoritmo
+
+ILS sobre la matriz de intensidades de cada estación (ángulo):
+
+- vecindario `aperture`: cambia la intensidad de un beamlet a la intensidad siguiente/anterior disponible;
+- vecindario `intensity`: suma ±1 a todos los beamlets de un nivel de intensidad (o crea un nivel nuevo);
+- búsqueda local de primera mejora que recorre los vecindarios en orden (`--pr-neigh` = proporción de cada vecindario que se revisa antes de pasar al siguiente) y acepta movimientos que mejoran la función de búsqueda en al menos `--epsilon`;
+- perturbación: `--perturbation-size` movimientos aleatorios a partir de la mejor solución.
+
+### Evaluadores
+
+`--evals` recibe archivos de `eval_functions/`. La primera palabra es el tipo y luego viene un criterio por línea:
+`D|Dmean x órgano mínimo máximo peso` (D x = dosis que recibe al menos el x% del órgano; D 00 = dosis máxima).
+
+| tipo | evaluador |
+|---|---|
+| `gs` | GS: Σ órganos w·v/máx + Σ tumor w·mín/v |
+| `gs2`, `gs_ils` | GS2: como GS, pero los términos del tumor desaparecen cuando el plan es admisible |
+| `gs_sqr` | GS al cuadrado |
+| `gs_relu`, `gs_oar` | tumor: w·max(mín/v−1,0); órganos (solo si es admisible): w·(v/máx−1) |
+
+Un plan es admisible si cumple los mínimos del tumor; si no, se suma 1. La función de penalización cuadrática F
+(`--w`, `--zmin`, `--zmax`) siempre se agrega como último evaluador. `--sf` y `--of` son los índices de la función de
+búsqueda y de la función objetivo.
+
+Los órganos se numeran en el orden en que aparecen en el archivo de la instancia: en las instancias CERR
+(Equidistantes) y TRT, 0 = vejiga, 1 = recto, 2 = PTV.
+
+### Archivos de salida
+
+- `--output-file`: una línea por movimiento aceptado:
+  `evaluaciones;tiempo;valores de los criterios de la OF;valor de cada evaluador;vecindario;epsilon;SF==OF`, y una línea
+  final con los mismos valores para la mejor solución (según la OF).
+- `--output-fm`: dosis de cada vóxel de la mejor solución, una línea por órgano.
+
+### Opciones
 
 ```
--h, --help                        Display this help menu
---seed=[int]                      Seed (1749818971)
-**Budget options:**
-  --maxeval=[int]                   Number of evaluations (0)
-**Initial collimator setup:**
-  --max-apertures=[int]             Number of apertures per angle
-                                    (station) (5)
-**Neighborhood selection:**
-  --neighborhoods=[string]          neighborhoods in local search (intensity|aperture)
-**Acceptation improvement:**
-  --epsilon=[float]                 Minimum delta eval for accepting the
-                                    change
-  --pr-neigh=[string]               Prop. of elements of each
-                                    neighbourhood (1.0 by default)
-**Perturbation:**
-  --perturbation-size=[int]         Perturbation size (0)
-**Evaluators:**
-  --evals=[string]                  Files with evaluation functions (global score).
-  --sf=[int]                        index of the objective function used 
-																	  in ILS (last index=z funct)
---of=[int]                        index of the objective function  (last index=z funct)
-**Input/Output options:**
-  --file-dep=[string]               File with the deposition matrix
-  --file-coord=[string]             File with the beam coordinates
-  --path=[string]                   Absolute path of the executable (if it
-                                    is executed from other directory)
-  --output-file=[string]            File to output all indicators for each
-                                    iteration (convergence)
-  --output-fm=[string]              File to output the fluence map of
-                                    voxels (best solution)
-  --verbose                         Verbose
+./AS --help
 ```
 
 ### irace wrapper
