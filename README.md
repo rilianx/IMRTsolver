@@ -28,6 +28,12 @@ tar -xzf equidistant-instances.tar.gz
 tar -xzf TRT00X-instances.tar.gz
 ```
 
+### Caché binario de las instancias
+
+La primera vez que se lee un archivo de deposición `X.dat` se crea `X.dat.bin` (matriz dispersa en binario, ~40% del
+tamaño del texto) y las siguientes ejecuciones lo usan: la carga de una instancia TRT baja de ~1,3 s a ~0,2 s. El caché
+se regenera si cambia el tamaño o la fecha de `X.dat`; para forzarlo basta con borrar los `.bin`.
+
 ## Comando ejecución
 
 ### Ejemplo

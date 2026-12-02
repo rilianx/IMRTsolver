@@ -55,9 +55,8 @@ private:
 	int nb_organs;
 	vector<int> nb_voxels;
 
-	// Sparse deposition by column:
-	// beamlet2voxels[angle][o][b] = (k, dose deposited in voxel k of organ o by beamlet b), sorted by k
-	unordered_map< int, vector< vector< vector< pair<int,double> > > > > beamlet2voxels;
+	// beamlet2voxels[angle][o]: sparse deposition of organ o for the angle (NULL if none)
+	unordered_map< int, vector<const SparseDeposition*> > beamlet2voxels;
 
 	mutable DeltaFM deltaFM;
 	// workspace for compute_deltaFM

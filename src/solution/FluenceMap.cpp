@@ -20,20 +20,13 @@ FluenceMap::FluenceMap(vector<Volume>& volumes, const Collimator& collimator) :
 		touched[o].assign(nb_voxels[o], 0);
 	}
 
-	// sparse (column-wise) copy of the deposition matrices
-	for (int i=0; i<collimator.getNbAngles(); i++){
-		int angle = collimator.getAngle(i);
+	// sparse deposition of each organ for each angle (NULL if the organ has no data for the angle)
+	for (int a=0; a<collimator.getNbAngles(); a++){
+		int angle = collimator.getAngle(a);
 		auto& cols = beamlet2voxels[angle];
-		cols.resize(nb_organs);
-		for(int o=0; o<nb_organs; o++){
-			if(!volumes[o].valid_angle(angle)) continue;
-			const Matrix& D = volumes[o].getDepositionMatrix(angle);
-			int nb_beamlets = collimator.getNangleBeamlets(angle);
-			cols[o].resize(nb_beamlets);
-			for(int k=0; k<nb_voxels[o]; k++)
-				for(int b=0; b<min(nb_beamlets, D.nb_cols()); b++)
-					if(D(k,b) != 0.0) cols[o][b].push_back(make_pair(k, D(k,b)));
-		}
+		cols.assign(nb_organs, NULL);
+		for(int o=0; o<nb_organs; o++)
+			if(volumes[o].valid_angle(angle)) cols[o] = &volumes[o].getDeposition(angle);
 	}
 }
 
@@ -46,9 +39,11 @@ void FluenceMap::computeFM(const Plan& p){
 		int angle = s->getAngle();
 		auto& cols = beamlet2voxels.at(angle);
 		for(int o=0; o<nb_organs; o++){
-			for(int b=0; b<cols[o].size(); b++){
+			if(!cols[o]) continue;
+			const SparseDeposition& dep = *cols[o];
+			for(int b=0; b<dep.size(); b++){
 				double intensity = s->getIntensity(b);
-				for(auto& kd : cols[o][b])
+				for(auto& kd : dep[b])
 					if(kd.second > 0.0) FM[o][kd.first] += kd.second*intensity;
 			}
 		}
@@ -62,12 +57,13 @@ const DeltaFM& FluenceMap::compute_deltaFM(const list< pair< int, double > >& ch
 	for(int o=0; o<nb_organs; o++){
 		vector< pair<int,double> >& d = deltaFM[o];
 		d.clear();
-		if(cols[o].empty()) continue;
+		if(!cols[o]) continue;
+		const SparseDeposition& dep = *cols[o];
 
 		// a single beamlet: its column is already sorted by voxel
 		if(changes.size()==1){
 			double delta_intensity = changes.front().second;
-			for(auto& kd : cols[o][changes.front().first]){
+			for(auto& kd : dep[changes.front().first]){
 				double delta = kd.second*delta_intensity;
 				if(delta != 0.0) d.push_back(make_pair(kd.first, delta));
 			}
@@ -78,7 +74,7 @@ const DeltaFM& FluenceMap::compute_deltaFM(const list< pair< int, double > >& ch
 		vector<int>& keys = keys_ws;
 		keys.clear();
 		for (auto& let : changes){
-			for(auto& kd : cols[o][let.first]){
+			for(auto& kd : dep[let.first]){
 				int k = kd.first;
 				if(!touched[o][k]) { touched[o][k]=1; keys.push_back(k); }
 				acc[o][k] += kd.second*let.second;
