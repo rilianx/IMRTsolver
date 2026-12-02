@@ -97,6 +97,18 @@ Los órganos se numeran en el orden en que aparecen en el archivo de la instanci
 - `--targeted`: una vez que el plan es admisible, los movimientos se exploran ordenados por la mejora que predice una
   aproximación lineal del GS (gradiente respecto de la intensidad de cada beamlet); los demás quedan después, barajados.
 - `--sf-mix=λ`: la función de búsqueda es el evaluador `--sf` + λ·F.
+- vecindario `swap` (requiere `--targeted`), p. ej. `--neighborhoods=swap,aperture,intensity --pr-neigh=1.0,0.2,1.0`:
+  con el plan admisible, baja un beamlet A que alivia los órganos y sube un beamlet B de la misma estación que compensa
+  los vóxeles fríos del tumor; los pares se eligen y ordenan con el gradiente (`--swap-candidates`, 6 por estación).
+
+Configuración recomendada (mejor en las 14 instancias CERR que la del paper, en menos tiempo):
+
+```
+./AS --maxeval=10000 --min-delta=1e-5 --perturbation-size=3 --targeted \
+--neighborhoods=swap,aperture,intensity --pr-neigh=1.0,0.2,1.0 \
+--evals=eval_functions/gs_ils76.txt,eval_functions/gs_oar76.txt --sf=0 --of=1 \
+--file-coord=... --file-dep=...
+```
 
 Resultados de estas opciones en `experiments/RESULTS.md`.
 

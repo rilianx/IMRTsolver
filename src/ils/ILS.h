@@ -13,6 +13,7 @@
 #include <fstream>
 #include <vector>
 #include <map>
+#include <tuple>
 
 #include "Plan.h"
 #include "Evaluator.h"
@@ -27,9 +28,11 @@ namespace imrt {
  *  type=LEVEL:   adds +1/-1 to every beamlet with a given intensity level
  *                (neighborhood "intensity"). level=0 creates a new level from 0,
  *                level=l>0 refers to the l-th smallest intensity of the station.
+ *  type=SWAP:    decreases a beamlet A and increases a beamlet B of the same station (neighborhood "swap"):
+ *                A relieves the organs, B compensates the cold tumor voxels. level = index of the pair.
  */
 struct NeighborMove {
-  enum Type {BEAMLET=1, LEVEL=2};
+  enum Type {BEAMLET=1, LEVEL=2, SWAP=3};
   int type;
   int station_id;
   int level;
@@ -40,7 +43,8 @@ struct NeighborMove {
 enum NeighborhoodType {
   intensity = 1, // LEVEL moves
   aperture = 2,  // BEAMLET moves
-  mixed = 3      // both (used by the perturbation)
+  mixed = 3,     // both (used by the perturbation)
+  swap = 4       // SWAP moves (only with --targeted and an admissible plan)
 };
 
 /* Iterated local search over the intensity matrices of the stations.
@@ -117,9 +121,20 @@ private:
   map<int, vector<double> > colsum;
   // grad[station][b]: approximate derivative of gs w.r.t. the intensity of the beamlet
   vector< vector<double> > grad;
+  // part of grad due to the cold tumor voxels
+  vector< vector<double> > grad_cold;
   bool target_admissible();
   void compute_gradient(Plan& P);
   void sort_by_prediction(Plan& P, vector<NeighborMove>& moves);
+
+  // swap moves: (beamlet A decreased, beamlet B increased) of each move
+  vector< pair<int,int> > swap_pairs;
+  int swap_candidates=6;
+  vector<NeighborMove> getSwapMoves(Plan& P);
+  static list<pair<int,double> > apply_swap(Station& s, pair<int,int> ab);
+public:
+  void set_swap_candidates(int n){ swap_candidates=n; }
+private:
 };
 
 }

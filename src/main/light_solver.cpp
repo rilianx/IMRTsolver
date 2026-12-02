@@ -167,7 +167,7 @@ int main(int argc, char** argv){
 
   args::Group neighborhoodsel (parser, "Neighborhood selection:");
   args::ValueFlag<string> _neighborhoods (neighborhoodsel , "string",
-    "comma separated neighborhoods in local search (intensity|aperture) (aperture,intensity)", {"neighborhoods"});
+    "comma separated neighborhoods in local search (intensity|aperture|swap) (aperture,intensity)", {"neighborhoods"});
 
   args::Group accargs (parser, "Acceptation improvement:");
   args::ValueFlag<double> _min_delta_eval (accargs, "double",
@@ -193,6 +193,8 @@ int main(int argc, char** argv){
   args::Flag _targeted (objfunct, "bool",
     "Targeted neighborhoods: explore first the moves predicted to improve the search function (a GS evaluator)",
     {"targeted"});
+  args::ValueFlag<int> _swap_cand (objfunct, "int",
+    "Swap neighborhood: candidates to decrease/increase per station (6)", {"swap-candidates"});
   args::ValueFlag<string> _w (objfunct, "string", "Weights of the organs in F (1,1,5)", {"w"});
   args::ValueFlag<string> _zmin (objfunct, "string", "Minimum doses of the organs in F (0,0,76)", {"zmin"});
   args::ValueFlag<string> _zmax (objfunct, "string", "Maximum doses of the organs in F (65,65,76)", {"zmax"});
@@ -236,6 +238,7 @@ int main(int argc, char** argv){
     for(auto& nn : split(_neighborhoods.Get(), ',')){
       if (nn == "intensity") neighborhoods.push_back(NeighborhoodType::intensity);
       else if (nn == "aperture") neighborhoods.push_back(NeighborhoodType::aperture);
+      else if (nn == "swap") neighborhoods.push_back(NeighborhoodType::swap);
       else { cerr << "unknown neighborhood: " << nn << endl; return 1; }
     }
   }
@@ -299,7 +302,7 @@ int main(int argc, char** argv){
   cout << "##   Apertures: " << max_apertures << endl;
   cout << "##   Max intensity: " << max_intensity << endl;
   cout << "##   Neighborhoods:";
-  for(auto n:neighborhoods) cout << ((n == NeighborhoodType::intensity)? " intensity" : " aperture");
+  for(auto n:neighborhoods) cout << ((n == NeighborhoodType::intensity)? " intensity" : (n == NeighborhoodType::swap)? " swap" : " aperture");
   cout << endl << "##   pr_neigh:";
   for(double b:pr_neigh) cout << " " << b;
   cout << endl << "##   Perturbation size: " << perturbation_size << endl;
@@ -324,6 +327,9 @@ int main(int argc, char** argv){
     if(!gs){ cerr << "--targeted needs a GS evaluator as search function" << endl; return 1; }
     ils.set_targeted(gs);
   }
+  for(auto n:neighborhoods)
+    if(n == NeighborhoodType::swap && !_targeted){ cerr << "the swap neighborhood needs --targeted" << endl; return 1; }
+  if(_swap_cand) ils.set_swap_candidates(_swap_cand.Get());
   ils.iteratedLocalSearch(P, maxeval, neighborhoods, pr_neigh, perturbation_size,
                           min_delta_eval, switch_patience, output_stream, used_evaluations,
                           begin_time, _verbose);

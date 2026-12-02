@@ -59,3 +59,35 @@ Diagnóstico (TRT002_07, TRT001_03): el plan queda en el borde D95 = 72.2. Con e
 (+0.0002 a +0.004); con el gradiente correcto de GS2 admisible (sin término del tumor) no queda ningún candidato:
 casi todo beamlet que se puede reducir toca un vóxel frío. Mejorar exige intercambios (bajar donde se alivian los órganos
 y subir donde se compensan los vóxeles fríos), que el ILS hace con muchos pasos pequeños alternados.
+
+## Movimiento de intercambio (`swap`)
+
+Con plan admisible, por estación: candidatos A a bajar (mayor alivio de órganos por dosis quitada a los vóxeles fríos) y
+B a subir (mayor dosis a los vóxeles fríos por dosis agregada a los órganos); se evalúan los pares con cambio predicho
+de los vóxeles fríos ≥ 0 y de los órganos < 0, ordenados por la mejora predicha. Configuración: ε = 1e-5, `--targeted`,
+`--neighborhoods=swap,aperture,intensity --pr-neigh=1.0,0.2,1.0`.
+
+Banco TRT (20 instancias × 2 semillas), contra `--targeted` sin intercambio (-0.0780, 3.8 s):
+
+| candidatos por estación | gs_oar | mejores/peores | p | tiempo (s) |
+|---|---|---|---|---|
+| 3 | -0.0815 | 18/2 | 1e-5 | 4.5 |
+| 6 | -0.0817 | 19/1 | 4e-6 | 4.2 |
+| 12 | -0.0810 | 18/2 | 3e-5 | 4.1 |
+| 6, vóxeles fríos = 7% más frío | -0.0807 | 7/13 vs 6 | 0.017 | 4.1 |
+| 6, vóxeles fríos = 10% más frío | -0.0815 | 10/10 vs 6 | 0.57 | 4.2 |
+
+Se aceptan 2-5% de los intercambios evaluados; la mayoría de los rechazados rompe la admisibilidad (el D95 depende
+de los vóxeles en el percentil, que la aproximación lineal no captura).
+
+CERR (14 instancias × 10 semillas):
+
+| campaña | gs_oar | GS lineal | D95 | Dmax | Dmean vejiga | Dmean recto | mejores/peores vs base | tiempo (s) |
+|---|---|---|---|---|---|---|---|---|
+| base (paper) | -0.0710 | 0.9289 | 72.21 | 79.62 | 32.60 | 41.08 | | 5.3 |
+| base, 11200 evaluaciones | -0.0720 | | | | | | 14/0 | 5.8 |
+| ε=1e-5 + `--targeted` | -0.0730 | 0.9269 | 72.21 | 79.04 | 33.13 | 40.45 | 10/4 | 4.6 |
+| ε=1e-5 + `--targeted` + `swap` | -0.0765 | 0.9234 | 72.21 | 78.78 | 33.02 | 39.49 | 14/0 (p=1e-4) | 4.5 |
+
+El intercambio también es mejor que `--targeted` solo en las 14 instancias (p = 1e-4). Su calidad es comparable a la
+de la base con 50 000 evaluaciones (-0.076 en 3 instancias, 27 s).

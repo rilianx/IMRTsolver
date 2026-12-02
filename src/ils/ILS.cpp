@@ -215,6 +215,7 @@ vector < NeighborMove > ILS::getShuffledBeamletMoves(Plan &P){
 }
 
 vector < NeighborMove> ILS::getNeighborhood(Plan& current_plan, NeighborhoodType ls_neighborhood){
+  if (ls_neighborhood == swap) return getSwapMoves(current_plan);
   if (ls_neighborhood == intensity || ls_neighborhood == aperture){
     vector<NeighborMove> moves = (ls_neighborhood == intensity)?
       getShuffledLevelMoves(current_plan) : getShuffledBeamletMoves(current_plan);
@@ -233,6 +234,11 @@ vector < NeighborMove> ILS::getNeighborhood(Plan& current_plan, NeighborhoodType
 list<pair<int, double> > ILS::get_changes_in_fm(Plan &current_plan, NeighborMove move){
   Station* s = current_plan.get_station(move.station_id);
   list<pair<int, double> > changes;
+
+  if (move.type == NeighborMove::SWAP) {
+    Station copy(*s);
+    return apply_swap(copy, swap_pairs[move.level]);
+  }
 
   if (move.type == NeighborMove::BEAMLET) {
     pair<int,int> pos = s->getPos(move.beamlet_id);
@@ -256,6 +262,11 @@ list<pair<int, double> > ILS::get_changes_in_fm(Plan &current_plan, NeighborMove
 
 void ILS::applyMove (Plan & current_plan, NeighborMove move) {
   Station* s = current_plan.get_station(move.station_id);
+
+  if (move.type == NeighborMove::SWAP) {
+    apply_swap(*s, swap_pairs[move.level]);
+    return;
+  }
 
   if (move.type == NeighborMove::BEAMLET) {
     pair<int,int> pos = s->getPos(move.beamlet_id);
@@ -338,14 +349,19 @@ void ILS::compute_gradient(Plan& P){
     }
   }
   grad.resize(P.getNStations());
+  grad_cold.resize(P.getNStations());
   int k=0;
   for(Station* s : P.get_stations()){
     int a = s->getAngle();
     grad[k] = colsum.at(a);
+    grad_cold[k].assign(grad[k].size(), 0.0);
     auto& r = rows.at(a);
     for(int o=0;o<vw.size();o++)
       for(auto& kw : vw[o])
-        for(auto& bd : r[o][kw.first]) grad[k][bd.first] += kw.second*bd.second;
+        for(auto& bd : r[o][kw.first]){
+          grad[k][bd.first] += kw.second*bd.second;
+          if(kw.second < 0) grad_cold[k][bd.first] += kw.second*bd.second;
+        }
     k++;
   }
 }
@@ -377,5 +393,62 @@ void ILS::sort_by_prediction(Plan& P, vector<NeighborMove>& moves){
   moves.swap(sorted);
 }
 
+
+// decrease beamlet A, increase beamlet B (each one to its previous/next available intensity)
+list<pair<int,double> > ILS::apply_swap(Station& s, pair<int,int> ab){
+  list<pair<int,double> > diff;
+  pair<int,int> pa = s.getPos(ab.first);
+  s.change_intensity(pa.first, pa.second, s.prev_intensity(pa.first,pa.second), &diff);
+  pair<int,int> pb = s.getPos(ab.second);
+  s.change_intensity(pb.first, pb.second, s.next_intensity(pb.first,pb.second), &diff);
+  return diff;
 }
 
+/* Swap moves (the plan must be admissible). With the gradient split in an organ part g (organs and hot
+ * tumor voxels) and a cold part c (cold tumor voxels, <= 0):
+ *  A candidates (decrease): valid decrease, g > 0, best g/|c| (organ relief per cold loss)
+ *  B candidates (increase): valid increase, c < 0, best |c|/g (cold gain per organ cost)
+ * A pair is kept if the predicted cold change is >= 0 and the predicted organ change is < 0;
+ * pairs are sorted by predicted organ change. */
+vector<NeighborMove> ILS::getSwapMoves(Plan& P){
+  vector<NeighborMove> moves;
+  swap_pairs.clear();
+  if(!target_gs || !target_admissible()) return moves;
+  compute_gradient(P);
+
+  vector< pair<double,int> > pred;
+  int st=0;
+  for(Station* s : P.get_stations()){
+    // (ratio, beamlet, intensity step, g, c)
+    vector< tuple<double,int,double,double,double> > A, B;
+    for(auto& bp : s->beam2pos){
+      int b = bp.first, i = bp.second.first, j = bp.second.second;
+      double c = grad_cold[st][b], g = grad[st][b] - c;
+      double dn = s->I(i,j) - s->prev_intensity(i,j);
+      double up = s->next_intensity(i,j) - s->I(i,j);
+      if(dn > 0 && g > 0) A.push_back(make_tuple(-g/(1e-12-c), b, dn, g, c));
+      if(up > 0 && c < 0) B.push_back(make_tuple(c/max(g,1e-12), b, up, g, c));
+    }
+    int na = min((int)A.size(), swap_candidates), nb = min((int)B.size(), swap_candidates);
+    partial_sort(A.begin(), A.begin()+na, A.end());
+    partial_sort(B.begin(), B.begin()+nb, B.end());
+    for(int ia=0; ia<na; ia++)
+      for(int ib=0; ib<nb; ib++){
+        int a = get<1>(A[ia]), b = get<1>(B[ib]);
+        if(a==b) continue;
+        double dcold = -get<2>(A[ia])*get<4>(A[ia]) + get<2>(B[ib])*get<4>(B[ib]); // change of the cold term (<=0 is good)
+        double dorg  = -get<2>(A[ia])*get<3>(A[ia]) + get<2>(B[ib])*get<3>(B[ib]);
+        if(dcold > 0 || dorg >= 0) continue;
+        swap_pairs.push_back(make_pair(a,b));
+        pred.push_back(make_pair(dorg, moves.size()));
+        moves.push_back({NeighborMove::SWAP, st, (int) swap_pairs.size()-1, 0, 0});
+      }
+    st++;
+  }
+  sort(pred.begin(), pred.end());
+  vector<NeighborMove> sorted;
+  for(auto& pi : pred) sorted.push_back(moves[pi.second]);
+  return sorted;
+}
+
+}
