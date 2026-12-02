@@ -12,9 +12,11 @@
 #include <limits>
 #include <fstream>
 #include <vector>
+#include <map>
 
 #include "Plan.h"
 #include "Evaluator.h"
+#include "EvaluatorGScore.h"
 
 namespace imrt {
 
@@ -49,7 +51,8 @@ enum NeighborhoodType {
  */
 class ILS {
 public:
-  ILS(vector<Evaluator*>& evaluators, int sf_eval=0, int of_eval=0);
+  // sf: search function (if NULL, evaluators[sf_eval])
+  ILS(vector<Evaluator*>& evaluators, int sf_eval=0, int of_eval=0, Evaluator* sf=NULL);
   ~ILS();
 
   /* Iterated local search: first-improvement local search + perturbation of the best plan.
@@ -68,6 +71,11 @@ public:
                               int perturbation_size, double min_delta_eval, int switch_patience,
                               ofstream& output_stream, int& used_evaluations, std::clock_t time_begin,
                               bool verbose);
+
+  /* Targeted neighborhoods: the moves predicted to improve the global score gs
+   * (first-order approximation) are explored first, sorted by predicted improvement. */
+  // (only once the plan is admissible: far from admissibility the prediction is poor)
+  void set_targeted(EvaluatorGS* gs);
 
   // best value found for each evaluator
   vector<double> best_evals;
@@ -100,6 +108,18 @@ private:
   void record_evaluations(Plan& current_plan);
 
   static int myrandom (int i) { return std::rand()%i;}
+
+  // targeting
+  EvaluatorGS* target_gs=NULL;
+  // rows[angle][o][k] = (b, dose) for the voxels of the organs with percentile criteria
+  map<int, vector< vector< vector< pair<int,double> > > > > rows;
+  // colsum[angle][b] = sum over the organs with Dmean criteria of w/(max*n) * dose of the beamlet in the organ
+  map<int, vector<double> > colsum;
+  // grad[station][b]: approximate derivative of gs w.r.t. the intensity of the beamlet
+  vector< vector<double> > grad;
+  bool admissible_now;
+  void compute_gradient(Plan& P);
+  void sort_by_prediction(Plan& P, vector<NeighborMove>& moves);
 };
 
 }

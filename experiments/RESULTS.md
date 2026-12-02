@@ -1,0 +1,42 @@
+# Resultados de las mejoras del ILS (dic. 2026)
+
+Configuración base (la del paper): `--maxeval=10000 --min-delta=1e-4 --perturbation-size=3 --pr-neigh=0.2,1.0
+--evals=eval_functions/gs_ils76.txt,eval_functions/gs_oar76.txt --sf=0 --of=1`. Valor reportado: `gs_oar` (GS_RELU) del
+mejor plan, menor es mejor. Comparación pareada por instancia (mediana sobre semillas), test de Wilcoxon.
+Campañas: `python3 experiments/campaign.py run|compare ...` (resultados crudos en `experiments/results/`, no versionados).
+
+## Entrenamiento: 20 instancias TRT (`bank_trt20.txt`), semillas 1-2
+
+| campaña | gs_oar | mejores/peores vs base | p | no admisibles | tiempo (s) |
+|---|---|---|---|---|---|
+| base (semillas 1-2) | -0.0735 | | | 0/40 | 4.0 |
+| base (semillas 3-4): ruido | -0.0738 | 10/10 | 0.87 | 0/40 | 4.0 |
+| GS2 + 1e-6·F (`--sf-mix`) | -0.0727 | 9/11 | 0.33 | 0/40 | 4.5 |
+| GS2 + 1e-5·F | -0.0476 | 9/11 | 0.65 | 1/40 | 4.6 |
+| GS2 + 1e-4·F | +0.1500 | 5/15 | 0.04 | — | 4.1 |
+| Dlow95 ≥ 72.2 en la función de búsqueda | -0.0639 | 1/19 | 4e-6 | 0/40 | 4.2 |
+| Dlow95 ≥ 71 | -0.0680 | 5/15 | 6e-4 | 0/40 | 4.0 |
+| ε = 1e-5 | -0.0764 | 14/6 | 0.015 | 0/40 | 3.6 |
+| ε = 1e-6 | -0.0476 | 14/6 | 0.12 | 1/40 | 4.0 |
+| `--targeted` siempre, ε = 1e-4 | +0.1005 | 14/6 | 0.57 | 6/40 | 4.5 |
+| `--targeted` solo con plan admisible, ε = 1e-5 | -0.0780 | 17/3 (15/5 vs ε=1e-5) | 6e-4 (0.006) | 0/40 | 4.2 |
+| ídem + tabú de 20 movimientos | -0.0783 | 18/2 | 1e-5 | 0/40 | 4.8 |
+
+Movimientos evaluados (TRT002_07 / TRT004_00, base): ningún delta es 0 (no hay mesetas); 80-95% empeoran,
+2-11% mejoran menos que ε, 3-9% se aceptan.
+
+Dmax del PTV como restricción dura (`!D 00`): no reduce las violaciones (8/40 → 9/40, todas en TRT004) y empeora el GS.
+TRT004 tiene Dmax/D95 = 1.38 con fluencia uniforme (1.08-1.13 en los demás pacientes y en CERR); cumplir
+Dmax ≤ 81.32 con D95 ≥ 72.2 exige ≤ 1.126 y tampoco lo logra la búsqueda guiada por F (D95 65.2, Dmax 85.5).
+
+## Prueba: 14 instancias CERR (`cerr14.txt`), semillas 1-10
+
+| campaña | gs_oar | mejores/peores | p | tiempo (s) |
+|---|---|---|---|---|
+| base | -0.0710 | | | 5.3 |
+| ε = 1e-5 | -0.0716 | 7/7 vs base | 0.39 | 4.6 |
+| ε = 1e-5 + `--targeted` | -0.0730 | 10/4 vs base | 0.02 | 5.9 |
+| base con 11200 evaluaciones (igual tiempo) | -0.0720 | | | 5.8 |
+| ε = 1e-5 + `--targeted` vs base a igual tiempo | | 9/5 | 0.5 | |
+
+Presupuesto (3 instancias CERR × 3 semillas, base): 10k → -0.067, 20k → -0.072, 30k → -0.074, 50k → -0.076 (27 s).

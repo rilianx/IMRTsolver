@@ -37,3 +37,4 @@ extras/toPNG/*.png
 *~
 .*
 #*
+/experiments/results/

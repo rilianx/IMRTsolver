@@ -82,12 +82,23 @@ ILS sobre la matriz de intensidades de cada estación (ángulo):
 | `gs_sqr` | GS al cuadrado |
 | `gs_relu`, `gs_oar` | tumor: w·max(mín/v−1,0); órganos (solo si es admisible): w·(v/máx−1) |
 
+Otros criterios: `Dlow x` (media del (100−x)% de vóxeles más fríos, versión suave de `D x`). Un criterio precedido por `!`
+(p. ej. `!D 00 2 0 81.32 0.25`) es una cota superior dura: si se viola, el plan no es admisible.
+
 Un plan es admisible si cumple los mínimos del tumor; si no, se suma 1. La función de penalización cuadrática F
 (`--w`, `--zmin`, `--zmax`) siempre se agrega como último evaluador. `--sf` y `--of` son los índices de la función de
 búsqueda y de la función objetivo.
 
 Los órganos se numeran en el orden en que aparecen en el archivo de la instancia: en las instancias CERR
 (Equidistantes) y TRT, 0 = vejiga, 1 = recto, 2 = PTV.
+
+### Opciones experimentales
+
+- `--targeted`: una vez que el plan es admisible, los movimientos se exploran ordenados por la mejora que predice una
+  aproximación lineal del GS (gradiente respecto de la intensidad de cada beamlet); los demás quedan después, barajados.
+- `--sf-mix=λ`: la función de búsqueda es el evaluador `--sf` + λ·F.
+
+Resultados de estas opciones en `experiments/RESULTS.md`.
 
 ### Archivos de salida
 

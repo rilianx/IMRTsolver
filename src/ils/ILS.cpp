@@ -13,10 +13,10 @@
 
 namespace imrt {
 
-ILS::ILS(vector<Evaluator*>& evaluators, int sf_eval, int of_eval) :
+ILS::ILS(vector<Evaluator*>& evaluators, int sf_eval, int of_eval, Evaluator* sf) :
   best_evals(evaluators.size(), numeric_limits<double>::infinity()),
   evaluators(evaluators), of_eval(of_eval) {
-  SF_evaluator=evaluators[sf_eval];
+  SF_evaluator=(sf)? sf : evaluators[sf_eval];
   OF_evaluator=evaluators[of_eval];
 }
 
@@ -215,8 +215,12 @@ vector < NeighborMove > ILS::getShuffledBeamletMoves(Plan &P){
 }
 
 vector < NeighborMove> ILS::getNeighborhood(Plan& current_plan, NeighborhoodType ls_neighborhood){
-  if (ls_neighborhood == intensity) return getShuffledLevelMoves(current_plan);
-  if (ls_neighborhood == aperture) return getShuffledBeamletMoves(current_plan);
+  if (ls_neighborhood == intensity || ls_neighborhood == aperture){
+    vector<NeighborMove> moves = (ls_neighborhood == intensity)?
+      getShuffledLevelMoves(current_plan) : getShuffledBeamletMoves(current_plan);
+    if (target_gs) sort_by_prediction(current_plan, moves);
+    return moves;
+  }
 
   //mixed
   vector< NeighborMove > final_list = getShuffledLevelMoves(current_plan);
@@ -269,4 +273,97 @@ void ILS::applyMove (Plan & current_plan, NeighborMove move) {
   }
 }
 
+
+void ILS::set_targeted(EvaluatorGS* gs){
+  target_gs = gs;
+  const FluenceMap& fm = gs->fm_structure;
+  int nb_organs = fm.getNbOrgans();
+  vector<bool> percentile(nb_organs,false);
+  vector<double> u(nb_organs,0.0); // uniform weight per voxel (Dmean criteria)
+  for(const Score& sc : gs->scores){
+    if(sc.t==Score::Dmean && sc.max_value>0) u[sc.organ] += sc.weight/(sc.max_value*fm.getFM()[sc.organ].size());
+    else percentile[sc.organ]=true;
+  }
+  for(int a : fm.getAngles()){
+    auto& r = rows[a]; r.resize(nb_organs);
+    vector<double>& cs = colsum[a];
+    for(int o=0; o<nb_organs; o++){
+      const SparseDeposition* dep = fm.getDeposition(a,o);
+      if(!dep) continue;
+      if(cs.empty()) cs.assign(dep->size(), 0.0);
+      if(percentile[o]) r[o].resize(fm.getFM()[o].size());
+      for(int b=0; b<dep->size(); b++)
+        for(auto& kd : (*dep)[b]){
+          if(u[o]!=0.0) cs[b] += u[o]*kd.second;
+          if(percentile[o]) r[o][kd.first].push_back(make_pair(b, kd.second));
+        }
+    }
+  }
 }
+
+// gradient of the global score w.r.t. the intensity of each beamlet of each station
+void ILS::compute_gradient(Plan& P){
+  const vector< vector<double> >& FM = target_gs->fm_structure.getFM();
+  admissible_now = true;
+  // weights of the voxels in the cold (tumor) and hot sets
+  vector< vector< pair<int,double> > > vw(FM.size());
+  for(const Score& sc : target_gs->scores){
+    if(sc.t==Score::Dmean) continue;
+    int o=sc.organ; int n=FM[o].size();
+    vector<pair<double,int> > dk(n);
+    for(int k=0;k<n;k++) dk[k]=make_pair(FM[o][k],k);
+    if(sc.min_value>0){ // tumor: coldest (100-x)% voxels
+      int idx = (n-1)*(1.0-sc.x/100.0);
+      nth_element(dk.begin(), dk.begin()+idx, dk.end());
+      double v = max(dk[idx].first, 1e-6);
+      if(sc.t==Score::D && v < sc.min_value) admissible_now = false;
+      double wv = -sc.weight*sc.min_value/(v*v)/(idx+1);
+      for(int i=0;i<=idx;i++) vw[o].push_back(make_pair(dk[i].second, wv));
+    }else{ // upper bound on a percentile: hottest voxels (at least 1%)
+      int m = max(1, (int) (n*max(sc.x, 1.0)/100.0));
+      nth_element(dk.begin(), dk.begin()+(n-m), dk.end());
+      double wv = sc.weight/sc.max_value/m;
+      for(int i=n-m;i<n;i++) vw[o].push_back(make_pair(dk[i].second, wv));
+    }
+  }
+  grad.resize(P.getNStations());
+  int k=0;
+  for(Station* s : P.get_stations()){
+    int a = s->getAngle();
+    grad[k] = colsum.at(a);
+    auto& r = rows.at(a);
+    for(int o=0;o<vw.size();o++)
+      for(auto& kw : vw[o])
+        for(auto& bd : r[o][kw.first]) grad[k][bd.first] += kw.second*bd.second;
+    k++;
+  }
+}
+
+// moves predicted to improve first (sorted by predicted improvement), then the others (shuffled)
+void ILS::sort_by_prediction(Plan& P, vector<NeighborMove>& moves){
+  compute_gradient(P);
+  if(!admissible_now) return; // far from admissibility the linear prediction is poor
+  vector< pair<double,int> > pred(moves.size());
+  for(int i=0;i<moves.size();i++){
+    NeighborMove& m = moves[i];
+    double p=0.0;
+    if(m.type==NeighborMove::BEAMLET) p = m.action*grad[m.station_id][m.beamlet_id];
+    else{
+      list<pair<int,double> > ch = get_changes_in_fm(P, m);
+      for(auto& bd : ch) p += bd.second*grad[m.station_id][bd.first];
+      if(ch.empty()) p = numeric_limits<double>::infinity();
+    }
+    pred[i]=make_pair(p,i);
+  }
+  stable_sort(pred.begin(), pred.end(), [](const pair<double,int>& a, const pair<double,int>& b){
+    bool na=a.first<0, nb=b.first<0;
+    if(na!=nb) return na;
+    return na && a.first<b.first;
+  });
+  vector<NeighborMove> sorted(moves.size());
+  for(int i=0;i<moves.size();i++) sorted[i]=moves[pred[i].second];
+  moves.swap(sorted);
+}
+
+}
+

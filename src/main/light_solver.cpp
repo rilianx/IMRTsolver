@@ -16,6 +16,7 @@
 #include "Evaluator.h"
 #include "EvaluatorF.h"
 #include "EvaluatorGScore.h"
+#include "EvaluatorSum.h"
 #include "Plan.h"
 #include "ILS.h"
 #include "args.hxx"
@@ -64,11 +65,16 @@ static EvaluatorGS* load_evaluator(FluenceMap& fm, const string& file){
     double x, min_value, max_value, weight;
     int organ;
     indata >>  x >> organ >> min_value >> max_value >> weight;
+    bool hard = (type[0]=='!');
+    if (hard) type = type.substr(1);
     Score::Type st;
     if (type=="D") st = Score::D;
     else if (type=="Dmean") st= Score::Dmean;
+    else if (type=="Dlow") st= Score::Dlow;
     else throw invalid_argument("unknown score type in " + file + ": " + type);
+    if (hard && max_value<=0) throw invalid_argument("a hard criterion needs a maximum value: " + file);
     scores.push_back(Score(st,x,organ,min_value,max_value,weight));
+    scores.back().hard = hard;
   }
   return new EvaluatorGS(fm, vector<double>(), vector<double>(), vector<double>(), scores, t);
 }
@@ -182,6 +188,11 @@ int main(int argc, char** argv){
   args::ValueFlag<int> _switch_patience (objfunct, "int",
     "Number of accepted moves without improving OF before switching the search function to OF (0: never)",
     {"switch-patience"});
+  args::ValueFlag<double> _sf_mix (objfunct, "double",
+    "Search function = evaluator --sf + sf-mix * F (0: only --sf)", {"sf-mix"});
+  args::Flag _targeted (objfunct, "bool",
+    "Targeted neighborhoods: explore first the moves predicted to improve the search function (a GS evaluator)",
+    {"targeted"});
   args::ValueFlag<string> _w (objfunct, "string", "Weights of the organs in F (1,1,5)", {"w"});
   args::ValueFlag<string> _zmin (objfunct, "string", "Minimum doses of the organs in F (0,0,76)", {"zmin"});
   args::ValueFlag<string> _zmax (objfunct, "string", "Maximum doses of the organs in F (65,65,76)", {"zmax"});
@@ -301,9 +312,18 @@ int main(int argc, char** argv){
   int used_evaluations=0;
 
   Plan P (collimator, bac, max_apertures, max_intensity);
-  cout << "## Initial solution: " << evaluators[sf_eval]->eval(P) << endl;
 
-  ILS ils(evaluators, sf_eval, of_eval);
+  Evaluator* sf = NULL;
+  if(_sf_mix && _sf_mix.Get()!=0.0)
+    sf = new EvaluatorSum(fm, {evaluators[sf_eval], evaluators.back()}, {1.0, _sf_mix.Get()});
+
+  cout << "## Initial solution: " << ((sf)? sf : evaluators[sf_eval])->eval(P) << endl;
+  ILS ils(evaluators, sf_eval, of_eval, sf);
+  if(_targeted){
+    EvaluatorGS* gs = dynamic_cast<EvaluatorGS*>(evaluators[sf_eval]);
+    if(!gs){ cerr << "--targeted needs a GS evaluator as search function" << endl; return 1; }
+    ils.set_targeted(gs);
+  }
   ils.iteratedLocalSearch(P, maxeval, neighborhoods, pr_neigh, perturbation_size,
                           min_delta_eval, switch_patience, output_stream, used_evaluations,
                           begin_time, _verbose);
@@ -337,5 +357,6 @@ int main(int argc, char** argv){
   cout << "## Best solution found: " << best_of << endl;
 
   for(auto ev:evaluators) delete ev;
+  delete sf;
   return 0;
 }

@@ -48,6 +48,11 @@ public:
 
 	const vector< vector<double> >& getFM() const {return FM;}
 
+	// sparse deposition of organ o for the angle (NULL if none)
+	const SparseDeposition* getDeposition(int angle, int o) const { return beamlet2voxels.at(angle)[o]; }
+	int getNbOrgans() const { return nb_organs; }
+	vector<int> getAngles() const { vector<int> a; for(auto& x : beamlet2voxels) a.push_back(x.first); return a; }
+
 	vector< vector<double> > FM;
 
 private:
@@ -98,6 +103,8 @@ public:
 
 	// Change in the evaluation produced by the changes (the fluence map is not modified)
 	virtual double get_delta_eval(list< pair< int, double > >& changes, double angle) const=0;
+	// Change in the evaluation produced by the dose changes (the fluence map is not modified)
+	virtual double get_delta_eval(const DeltaFM& deltaFM) const=0;
 
 	// Last computed evaluation
 	virtual double get_evaluation()=0;

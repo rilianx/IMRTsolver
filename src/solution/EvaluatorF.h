@@ -33,11 +33,10 @@ public:
 	virtual double get_delta_eval(list< pair< int, double > >& changes, double angle) const;
 	virtual double get_evaluation(){ return F; }
 
+	virtual double get_delta_eval(const DeltaFM& deltaFM) const;
+
 	static int n_evaluations;
 	double F;
-
-private:
-	double get_delta_eval(const DeltaFM& deltaFM) const;
 };
 
 } /* namespace imrt */
