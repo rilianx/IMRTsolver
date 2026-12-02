@@ -9,167 +9,97 @@
 #define ILS_H_
 
 #include <ctime>
-#include <iostream>
+#include <limits>
 #include <fstream>
-#include <algorithm>
+#include <vector>
+
 #include "Plan.h"
-#include "EvaluatorF.h"
-#include "EvaluatorGScore.h"
+#include "Evaluator.h"
 
 namespace imrt {
 
+/* A move of the intensity-based local search.
+ *
+ *  type=BEAMLET: changes the intensity of one beamlet to the next/previous
+ *                available intensity (neighborhood "aperture")
+ *  type=LEVEL:   adds +1/-1 to every beamlet with a given intensity level
+ *                (neighborhood "intensity"). level=0 creates a new level from 0,
+ *                level=l>0 refers to the l-th smallest intensity of the station.
+ */
 struct NeighborMove {
-  // Type
-  // 1: intensity
-  // 2: aperture
+  enum Type {BEAMLET=1, LEVEL=2};
   int type;
   int station_id;
-  int aperture_id;
-  // Action
-  // 1: open left (increase)
-  // 2: open right (increase)
-  // -1 close left (reduce intensity)
-  // -2 close right
-  // -3 close from closest border
-  int action;
+  int level;
+  int action;      // +1: increase, -1: decrease
   int beamlet_id;
 };
 
 enum NeighborhoodType {
-  intensity = 1,
-  aperture = 2,
-  mixed = 3,
-  sequential_i = 4,
-  sequential_a = 5,
-  sequential_p = 6,
-  imixed = 7,
-  smixed_i= 8,
-  smixed_a= 9
+  intensity = 1, // LEVEL moves
+  aperture = 2,  // BEAMLET moves
+  mixed = 3      // both (used by the perturbation)
 };
 
-enum LSType {
-  best = 1,
-  first = 2
-};
-
-enum LSTargetType {
-  target_none = 1,
-  target_friends = 2
-};
-
-struct LSTarget {
-  LSTargetType target_type;
-  NeighborMove target_move;
-};
-
-// Basically this ones will be the same as the moves
-enum PerturbationType {
-  p_intensity = 1,
-  p_aperture = 2,
-  p_mixed = 3,
-  none = 4
-};
-
+/* Iterated local search over the intensity matrices of the stations.
+ *
+ * The search is guided by the search function (SF) and the best solutions are
+ * recorded according to the objective function (OF); both are evaluators sharing
+ * the same fluence map.
+ */
 class ILS {
-
 public:
+  ILS(vector<Evaluator*>& evaluators, int sf_eval=0, int of_eval=0);
+  ~ILS();
 
-
-  ILS(vector<Evaluator*>& evaluators, int sf_eval=0, int of_eval=0) : evaluators(evaluators), best_evals(evaluators.size())  {
-     SF_evaluator=evaluators[sf_eval];
-     OF_evaluator=evaluators[of_eval];
-  };
-
-
-  virtual ~ILS() { };
-
-
-  double perturbation(Plan& current_plan, PerturbationType perturbation_type,
-                              int perturbation_size, bool verbose=true) {
-    vector <NeighborMove> neighborhood;
-    bool is_move = false;
-    NeighborhoodType neighborhood_type;
-    NeighborMove move;
-    LSTarget ls_target = {LSTargetType::target_none, {0,0,0,0,0}};
-
-    // Move-based perturbation
-    if (perturbation_type == PerturbationType::p_intensity){
-      neighborhood_type = NeighborhoodType::intensity;
-      is_move = true;
-    } else if (perturbation_type == PerturbationType::p_aperture){
-      neighborhood_type = NeighborhoodType::aperture;
-      is_move = true;
-    } else if (perturbation_type == PerturbationType::p_mixed){
-      neighborhood_type = NeighborhoodType::mixed;
-      is_move = true;
-    }
-
-    if (is_move ){
-      if(verbose) cout << "ILS perturbation current:" << SF_evaluator->eval(current_plan)  << endl;
-      for (int i=0; i < perturbation_size; i++) {
-        neighborhood = getNeighborhood(current_plan, neighborhood_type, ls_target);
-        move = neighborhood[i];
-
-        //Update delta_eval
-        list<pair<int, double> > changes = get_changes_in_fm(current_plan, move); //changes in fluence_map
-        if(changes.empty()){i--; continue;}
-        //double delta_eval = SF_evaluator->get_delta_eval (changes, current_plan.get_station(move.station_id)->getAngle());
-
-        //Update delta_eval
-        applyMove(current_plan, move);
-        SF_evaluator->incremental_eval(changes, current_plan.get_station(move.station_id)->getAngle());
-
-        if(verbose)
-        cout << " -move type " << move.type << ", s:" <<
-              move.station_id << ", a:" << move.aperture_id <<
-              ", r:" << move.beamlet_id << ", action:"<< move.action << endl;
-      }
-    }
-    return(SF_evaluator->get_evaluation());
-  };
-
-  virtual bool perturbate(int no_improvement, int iteration) {
-    return(false);
-  };
-
-
-  virtual vector <NeighborMove> getNeighborhood(Plan & current_plan,
-                                                NeighborhoodType ls_neighborhood,
-                                                LSTarget ls_target= {LSTargetType::target_none, {0,0,0,0,0}}) = 0;
-
-  //Update delta_eval
-  virtual list<pair<int, double> > get_changes_in_fm(Plan &current_plan, NeighborMove move) = 0;
-  //virtual double get_delta_eval(Plan &P, NeighborMove move, list<pair<int, double> >& diff) = 0;
-
-  //debería llamar a incremental_eval
-  virtual double applyMove (Plan & current_plan, NeighborMove move) = 0;
-
-  virtual string planToString(Plan & current_plan) = 0;
-
+  /* Iterated local search: first-improvement local search + perturbation of the best plan.
+   *  max_evaluations:   budget of evaluations (0: a single local search)
+   *  ls_neighborhoods:  neighborhoods explored in order by the local search
+   *  pr_neigh:          proportion of each neighborhood explored before switching to the next one
+   *  perturbation_size: number of random moves of the perturbation (0: a single local search)
+   *  min_delta_eval:    minimum improvement for accepting a move
+   *  switch_patience:   number of accepted moves without improving OF before
+   *                     switching the search function to OF (0: never)
+   *  output_stream:     a line with the evaluations is written after each accepted move
+   * Returns the best SF evaluation. The best OF value and plan are kept in best_evals and best_plan_of.
+   */
   double iteratedLocalSearch (Plan& current_plan, int max_evaluations,
-                              vector<NeighborhoodType>& ls_neighborhoods, int perturbation_size, ofstream& output_stream,
-			                        int& used_evaluations, std::clock_t time_begin, bool verbose, 
-                              double min_delta_eval, double alpha, int switch_patience, 
-                              vector<double>& pr_neigh, double pr_first_neigh);
+                              vector<NeighborhoodType>& ls_neighborhoods, vector<double>& pr_neigh,
+                              int perturbation_size, double min_delta_eval, int switch_patience,
+                              ofstream& output_stream, int& used_evaluations, std::clock_t time_begin,
+                              bool verbose);
+
+  // best value found for each evaluator
+  vector<double> best_evals;
+  // plan with the best OF value
+  Plan* best_plan_of=NULL;
+
+private:
+  vector<Evaluator*> evaluators;
+  Evaluator* SF_evaluator; // search function
+  Evaluator* OF_evaluator; // objective function
+  int of_eval;
+  Plan* best_planOF_ls=NULL; // best OF plan of the current local search (for switching)
 
   double FILocalSearch (Plan& current_plan, int max_evaluations,
-                              vector<NeighborhoodType>& ls_neighborhoods, ofstream& output_stream,
-			                        int& used_evaluations, std::clock_t time_begin, bool verbose, 
-                              double& min_delta_eval, double alpha, int switch_patience, vector<double>& pr_neigh, double pr_first_neigh);
+                        vector<NeighborhoodType>& ls_neighborhoods, vector<double>& pr_neigh,
+                        double min_delta_eval, int switch_patience,
+                        ofstream& output_stream, int& used_evaluations, std::clock_t time_begin, bool verbose);
 
-  vector<Evaluator*> evaluators;
-  vector<double> best_evals;
+  void perturbation(Plan& current_plan, int perturbation_size, bool verbose);
 
+  // shuffled list of moves of the neighborhood
+  vector <NeighborMove> getNeighborhood(Plan& current_plan, NeighborhoodType ls_neighborhood);
+  vector <NeighborMove> getShuffledLevelMoves(Plan &P);
+  vector <NeighborMove> getShuffledBeamletMoves(Plan &P);
 
-  //Search Function
-  Evaluator* SF_evaluator;
+  // changes (beamlet, delta intensity) in the station produced by the move (empty: invalid move)
+  list<pair<int, double> > get_changes_in_fm(Plan &current_plan, NeighborMove move);
+  void applyMove (Plan & current_plan, NeighborMove move);
 
-  //Objective Function
-  Evaluator* OF_evaluator;
-  Plan* best_planOF=NULL;
+  void record_evaluations(Plan& current_plan);
 
-
-
+  static int myrandom (int i) { return std::rand()%i;}
 };
 
 }

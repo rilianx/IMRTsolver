@@ -1,348 +1,335 @@
 /*
- * main.cpp
+ * light_solver.cpp
  *
- *  Created on:
- *      Author: leslie
+ * Iterated local search for the intensity-based IMRT problem guided by
+ * global-score (GS) evaluators.
  */
 
 #include <iostream>
-#include <iterator>
-#include <set>
-#include <stack>
+#include <fstream>
+#include <sstream>
+#include <map>
+#include <ctime>
 #include <unistd.h>
-#include <string.h>
+#include <sys/stat.h>
 
 #include "Evaluator.h"
+#include "EvaluatorF.h"
 #include "EvaluatorGScore.h"
 #include "Plan.h"
-#include "IntensityILS2.h"
+#include "ILS.h"
 #include "args.hxx"
-
-
-
-#include "solver_extra.cpp"
 
 using namespace std;
 using namespace imrt;
 
+static vector<string> split(const string& s, char delimiter){
+  vector<string> tokens;
+  string token;
+  istringstream tokenStream(s);
+  while (getline(tokenStream, token, delimiter))
+    tokens.push_back(token);
+  return tokens;
+}
+
+static vector<double> split_doubles(const string& s){
+  vector<double> v;
+  for(auto& t : split(s, ',')) v.push_back(stod(t));
+  return v;
+}
+
+/* Score file: the evaluator type (gs|gs2|gs_ils|gs_sqr|gs_relu|gs_oar) followed by
+ * one criterion per line: type(D|Dmean) x organ min max weight. Lines starting with # are comments. */
+static EvaluatorGS* load_evaluator(FluenceMap& fm, const string& file){
+  ifstream indata(file);
+  if(!indata) throw runtime_error("unable to open score file: " + file);
+  cout << "reading:" << file << endl;
+
+  string function; indata >> function;
+  EvaluatorGS::Type t;
+  if( function == "gs_relu" || function == "gs_oar") t=EvaluatorGS::GS_RELU;
+  else if( function == "gs") t=EvaluatorGS::GS;
+  else if( function == "gs2" || function == "gs_ils" ) t=EvaluatorGS::GS2;
+  else if( function == "gs_sqr" ) t=EvaluatorGS::GS_SQUARED;
+  else throw invalid_argument("unknown evaluator type in " + file + ": " + function);
+
+  list<Score> scores;
+  string type;
+  while ( indata >> type ) {
+    if (type[0]=='#'){
+      string aux;
+      getline(indata,aux);
+      continue;
+    }
+    double x, min_value, max_value, weight;
+    int organ;
+    indata >>  x >> organ >> min_value >> max_value >> weight;
+    Score::Type st;
+    if (type=="D") st = Score::D;
+    else if (type=="Dmean") st= Score::Dmean;
+    else throw invalid_argument("unknown score type in " + file + ": " + type);
+    scores.push_back(Score(st,x,organ,min_value,max_value,weight));
+  }
+  return new EvaluatorGS(fm, vector<double>(), vector<double>(), vector<double>(), scores, t);
+}
+
+/* Organ name of a deposition file: the first word after the numbers (angles) of the name
+ *   e.g. data/TRT00X/TRT004_0-70-140-210-280-DDM_VEJIGA.dat -> DDM */
+static string get_organ_name(string str){
+  for(char c : string("_-/")) std::replace(str.begin(), str.end(), c, ' ');
+  stringstream ss(str);
+  string temp, organ_name;
+  bool flag=false;
+  while (ss >> temp) {
+    int found;
+    if (stringstream(temp) >> found) flag=true;
+    else if(flag) organ_name=temp;
+  }
+  return organ_name;
+}
+
+/* Instance file: first line with the angles of the plan, then one deposition file per line.
+ * Files of the same organ (one per group of angles) are merged in a single volume.
+ * The organs are numbered in order of appearance. */
+static vector<Volume> createVolumes (const string& organ_filename, const Collimator& collimator){
+  ifstream organ_file(organ_filename.c_str(), ios::in);
+  if (!organ_file) throw runtime_error("unable to open instance file: " + organ_filename);
+
+  cout << "##Reading volume files." << endl;
+  string line;
+  getline(organ_file, line); //line of angles
+  vector<string> depo_files;
+  while (getline(organ_file, line)) {
+    if (line.empty()) continue;
+    cout << "##  " << line << endl;
+    depo_files.push_back(line);
+  }
+  cout << "##  Read " << depo_files.size() << " files"<< endl;
+
+  map<string, int> organ_index;
+  vector<Volume> volumes;
+  for (auto& f : depo_files){
+    string organ_name = get_organ_name(f);
+    if (organ_index.find(organ_name) == organ_index.end()) {
+      organ_index[organ_name] = volumes.size();
+      volumes.push_back(Volume(collimator));
+    }
+    volumes[organ_index[organ_name]].add_data(f);
+  }
+  return volumes;
+}
 
 int main(int argc, char** argv){
+  int seed = time(NULL);
+  int maxeval = 0;
+  int max_apertures = 5;
+  int max_intensity = 28;
+  int perturbation_size = 0;
+  double min_delta_eval = 0.0001;
+  int switch_patience = 0;
+  int sf_eval=0, of_eval=0;
+  // parameters of the quadratic penalty function F (organs in order of appearance)
+  vector<double> w={1,1,5};
+  vector<double> Zmin={0,0,76};
+  vector<double> Zmax={65,65,76};
 
-    int seed = time(NULL);
+  string path = ".";
+  string file = "data/testinstance_0_70_140_210_280.txt";
+  string file2 = "data/test_instance_coordinates.txt";
 
-    // Budget and execution variables
-    int maxtime = 0;
-    int maxeval = 0;
+  args::ArgumentParser parser("********* IMRT-Light Solver *********",
+    std::string("Example.\n ./AS --maxeval=10000 --path=. --seed=2 \\ \n")+
+    "--neighborhoods=aperture,intensity     \\ \n"+
+    "--epsilon=0.0001 \\ \n"+
+    "--perturbation-size=3 \\ \n"+
+    "--pr-neigh=0.2,1.0 \\ \n"+
+    "--evals=eval_functions/gs_ils76.txt,eval_functions/gs_oar76.txt --sf=0 --of=1 \\ \n"+
+    "--file-coord=data/Equidistantes/equidist-coord.txt \\ \n"+
+    "--file-dep=data/Equidistantes/equidist00.txt \\ \n"+
+    "--output-file=convergence_file.txt \\ \n"+
+    "--output-fm=output/fluence_map_solution.txt");
 
-    // Aperture and intensity configuration
-    StationSetup initial_setup = StationSetup::open_all_min;
-    int max_apertures = 5;
-    int max_intensity = 28;
-    int step_intensity = 1;
+  args::HelpFlag help(parser, "help", "Display this help menu", {'h', "help"});
+  args::ValueFlag<int> _seed (parser, "int", "Seed  (" + to_string(seed)+")", {"seed"});
 
-    // Type of local search
-    vector<NeighborhoodType> neighborhoods;
-    neighborhoods.push_back(NeighborhoodType::sequential_a);
-    neighborhoods.push_back(NeighborhoodType::sequential_i);
+  args::Group budget (parser, "Budget options:");
+  args::ValueFlag<int> _maxeval (budget, "int", "Number of evaluations (" + to_string(maxeval)+ ")", {"maxeval"});
 
+  args::Group isetup (parser, "Initial collimator setup:");
+  args::ValueFlag<int> _max_apertures (isetup, "int",
+    "Number of apertures per angle (station) (" + to_string(max_apertures)+")", {"max-apertures"});
 
-    // Perturbation
-    int perturbation_size = 0;
+  args::Group neighborhoodsel (parser, "Neighborhood selection:");
+  args::ValueFlag<string> _neighborhoods (neighborhoodsel , "string",
+    "comma separated neighborhoods in local search (intensity|aperture) (aperture,intensity)", {"neighborhoods"});
 
-    // Files
-    string path = ".";
-    string file = "data/testinstance_0_70_140_210_280.txt";
-    string file2 = "data/test_instance_coordinates.txt";
-    string output_file = "";
+  args::Group accargs (parser, "Acceptation improvement:");
+  args::ValueFlag<double> _min_delta_eval (accargs, "double",
+    "Minimum delta eval for accepting the change (" + to_string(min_delta_eval) + ")", {"epsilon", "min-delta"});
+  args::ValueFlag<string> _pr_neigh (accargs, "string",
+    "Prop. of elements of each neighbourhood (1.0 by default)", {"pr-neigh"});
 
-    //Acceptation 
-    double min_delta_eval = 0.0001;
-    double alpha = 1.0; // Reduction factor of min-delta after each evaluation (1.0 means no reduction)
+  args::Group perargs (parser, "Perturbation:");
+  args::ValueFlag<int> _perturbation_size (perargs, "int",
+    "Perturbation size  (" + to_string(perturbation_size)+")", {"perturbation-size"});
 
-    int switch_patience=10000; // Number of movements that does not improve OF before switching the search function to OF.
+  args::Group objfunct (parser, "Evaluators:");
+  args::ValueFlag<string> _evaluators (objfunct, "string", "Comma separated files with function+scores", {"evals"});
+  args::ValueFlag<int> _sf_eval (objfunct, "int",
+    "index of the search function used in ILS (F -> number of files)", {"sf"});
+  args::ValueFlag<int> _of_eval (objfunct, "int",
+    "index of the objective function (F -> number of files)", {"of"});
+  args::ValueFlag<int> _switch_patience (objfunct, "int",
+    "Number of accepted moves without improving OF before switching the search function to OF (0: never)",
+    {"switch-patience"});
+  args::ValueFlag<string> _w (objfunct, "string", "Weights of the organs in F (1,1,5)", {"w"});
+  args::ValueFlag<string> _zmin (objfunct, "string", "Minimum doses of the organs in F (0,0,76)", {"zmin"});
+  args::ValueFlag<string> _zmax (objfunct, "string", "Maximum doses of the organs in F (65,65,76)", {"zmax"});
 
-    //evaluator index
-    int sf_eval=0;
-    int of_eval=0;
+  args::Group io_opt (parser, "Input/Output options:");
+  args::ValueFlag<string> _file  (io_opt, "string", "File with the deposition matrix", {"file-dep"});
+  args::ValueFlag<string> _file2 (io_opt, "string", "File with the beam coordinates", {"file-coord"});
+  args::ValueFlag<string> _path  (io_opt, "string",
+    "Absolute path of the executable (if it is executed from other directory)", {"path"});
+  args::ValueFlag<string> _output_file (io_opt, "string",
+    "File to output all indicators for each accepted move (convergence)", {"output-file"});
+  args::ValueFlag<string> _fm_output (io_opt, "string",
+    "File to output the dose of every voxel of the best solution (one line per organ)", {"output-fm"});
+  args::Flag _verbose (io_opt, "bool", "Verbose", {"verbose"});
 
+  try {
+    parser.ParseCLI(argc, argv);
+  } catch (args::Help&) {
+    std::cout << parser;
+    return 0;
+  } catch (args::Error& e) {
+    std::cerr << e.what() << std::endl << parser;
+    return 1;
+  }
 
-    args::ArgumentParser parser("********* IMRT-Light Solver *********",
-                                std::string("Example.\n ./AS --maxeval=10000 --path=. --seed=2 \\ \n")+
-                                "--neighborhoods=aperture,intensity     \\ \n"+
-                                "--epsilon=0.0001 \\ \n"+
-                                "--perturbation-size=3 \\ \n"+
-                                "--pr-neigh=0.2,1.0 \\ \n"+
-                                "--evals=eval_functions/gs76.txt,eval_functions/gs_oar76.txt --sf=0 --of=1 \\ \n"+
-                                "--file-coord=data/Equidistantes/equidist-coord.txt \\ \n"+
-                                "--file-dep=data/Equidistantes/equidist00.txt \\ \n"+
-                                "--output-file=convergence_file.txt \\ \n"+
-                                "--output-fm=output/fluence_map_solution.txt" 
-                            );
+  if(_maxeval) maxeval = _maxeval.Get();
+  if(_seed) seed = _seed.Get();
+  if(_max_apertures) max_apertures=_max_apertures.Get();
+  if(_min_delta_eval) min_delta_eval=_min_delta_eval.Get();
+  if(_perturbation_size) perturbation_size = _perturbation_size.Get();
+  if(_switch_patience) switch_patience = _switch_patience.Get();
+  if(_w) w = split_doubles(_w.Get());
+  if(_zmin) Zmin = split_doubles(_zmin.Get());
+  if(_zmax) Zmax = split_doubles(_zmax.Get());
 
-    args::HelpFlag help(parser, "help", "Display this help menu", {'h', "help"});
-    args::ValueFlag<int>    _seed     (parser, "int", "Seed  (" + 
-                                        to_string(seed)+")", {"seed"});
-
-    // Execution parameters
-    args::Group budget (parser, "Budget options:");
-    args::ValueFlag<int>    _maxeval  (budget, "int",
-                                    "Number of evaluations (" +
-                                        to_string(maxeval)+ ")", {"maxeval"});
-
-
-    // Initial collimator setup (initial solution: aperture, intensity)
-    args::Group isetup (parser, "Initial collimator setup:");
-    args::ValueFlag<int> _max_apertures     (isetup, "int",
-                                            "Number of apertures per angle (station) (" +
-                                            to_string(max_apertures)+")", {"max-apertures"});
-
-    // Neighborhood parameters
-    args::Group neighborhoodsel (parser, "Neighborhood selection:");     
-    args::ValueFlag<string> _neighborhoods (neighborhoodsel , "string",
-                                "comma separated neighborhoods in local search (intensity|aperture)",
-                                {"neighborhoods"});
-
-
-    args::Group accargs (parser, "Acceptation improvement:");
-    args::ValueFlag<double> _min_delta_eval (accargs, "double",
-                                            "Minimum delta eval for accepting the change",
-                                            {"epsilon", "min-delta"});
-    //args::ValueFlag<double> _alpha (accargs, "double",
-    //                                        "Reduction factor of min-delta after each evaluation",
-    //                                        {"min-delta-red"});
-    args::ValueFlag<string> _pr_neigh (accargs, "string",
-                                            "Prop. of elements of each neighbourhood (1.0 by default)",
-                                            {"pr-neigh"});
-
-
-    // Perturbation parameters
-    args::Group perargs (parser, "Perturbation:");
-    args::ValueFlag<int> _perturbation_size (perargs, "int",
-                                            "Perturbation size  (" +
-                                            to_string(perturbation_size)+")",
-                                            {"perturbation-size"});
-
-    // Objective function
-    args::Group objfunct (parser, "Evaluators:");
-    args::ValueFlag<string> _evaluators (objfunct, "string",
-                                    "Files with function+scores. ",
-                                    {"evals"});
-    args::ValueFlag<int> _sf_eval (objfunct, "int",
-                                    "index of the objective function used in ILS (z funct -> last index+1)",
-                                    {"sf"});
-    args::ValueFlag<int> _of_eval (objfunct, "int",
-                                    "index of the objective function (z funct -> last index+1)",
-                                    {"of"});
-
-
-    //args::ValueFlag<int> _switch_patience (objfunct, "int",
-    //                                       "Number of movements that does not improve OF  before switching the search function to OF.",
-    //                                        {"switch-patience"});
-
-    
-
-
-    // Problem file parameters
-    args::Group io_opt (parser, "Input/Output options:");
-    args::ValueFlag<string> _file  (io_opt, "string",
-                                    "File with the deposition matrix", {"file-dep"});
-    args::ValueFlag<string> _file2 (io_opt, "string",
-                                    "File with the beam coordinates", {"file-coord"});
-    args::ValueFlag<string> _path  (io_opt, "string",
-                                    string("Absolute path of the executable ") +
-                                    "(if it is executed from other directory)", {"path"});
-
-    // Output file parameters
-    args::ValueFlag<string> _output_file (io_opt, "string",
-                                    "File to output all indicators for each iteration (convergence)", 
-                                    {"output-file"});
-    args::ValueFlag<string> _fm_output (io_opt, "string",
-                                    "File to output the fluence map of voxels (best solution)", 
-                                    {"output-fm"});
-
-    args::Flag _verbose               (io_opt, "bool",
-                                    "Verbose", {"verbose"});
-                                
-	try
-	{
-		parser.ParseCLI(argc, argv);
-
-	}
-	catch (args::Help&)
-	{
-		std::cout << parser;
-		return 0;
-	}
-	catch (args::ParseError& e)
-	{
-		std::cerr << e.what() << std::endl;
-		std::cerr << parser;
-		return 1;
-	}
-	catch (args::ValidationError& e)
-	{
-		std::cerr << e.what() << std::endl;
-		std::cerr << parser;
-		return 1;
-	}
-
-    if(_maxeval) maxeval = _maxeval.Get();
-    if(_seed) seed = _seed.Get();
-    if(_max_apertures) max_apertures=_max_apertures.Get();
-
-    //Acceptation improvement
-    if(_min_delta_eval) min_delta_eval=_min_delta_eval.Get();
-    //if(_alpha) alpha=_alpha.Get();
-
-    // Neighborhood
-    if(_neighborhoods){
-        neighborhoods.clear();
-        vector<std::string> neigh = split(_neighborhoods.Get(), ',');
-        for(auto nn : neigh){
-            if (nn == "intensity") 
-                neighborhoods.push_back(NeighborhoodType::intensity);
-            else if (nn == "aperture") 
-                neighborhoods.push_back(NeighborhoodType::aperture);
-            
-        }
+  vector<NeighborhoodType> neighborhoods = {NeighborhoodType::aperture, NeighborhoodType::intensity};
+  if(_neighborhoods){
+    neighborhoods.clear();
+    for(auto& nn : split(_neighborhoods.Get(), ',')){
+      if (nn == "intensity") neighborhoods.push_back(NeighborhoodType::intensity);
+      else if (nn == "aperture") neighborhoods.push_back(NeighborhoodType::aperture);
+      else { cerr << "unknown neighborhood: " << nn << endl; return 1; }
     }
+  }
 
+  vector<double> pr_neigh(neighborhoods.size(),1.0);
+  if(_pr_neigh) pr_neigh = split_doubles(_pr_neigh.Get());
+  if(pr_neigh.size() != neighborhoods.size()){
+    cerr << "--pr-neigh must have one value per neighborhood" << endl;
+    return 1;
+  }
 
-    // Neighborhood pr
-    vector<double> pr_neigh(neighborhoods.size(),1.0);
-    if(_pr_neigh){
-        pr_neigh.clear();
-        vector<std::string> neigh = split(_pr_neigh.Get(), ',');
-        for(auto nn : neigh){
-            pr_neigh.push_back(stod(nn));
-        }
+  if (_file) file=_file.Get();
+  if (_file2) file2=_file2.Get();
+  if (_path) path=_path.Get();
+  if (chdir(path.c_str()) != 0) { cerr << "invalid path: " << path << endl; return 1; }
+  mkdir("output", 0755);
+
+  srand(seed);
+
+  // Instance
+  Collimator collimator (file2);
+  vector<Volume> volumes = createVolumes (file, collimator);
+
+  // Evaluators: one per score file, and F as the last one
+  FluenceMap fm(volumes, collimator);
+  vector<Evaluator*> evaluators;
+  if(_evaluators)
+    for (auto& f: split(_evaluators.Get(), ','))
+      evaluators.push_back(load_evaluator(fm, f));
+  if(w.size()!=volumes.size() || Zmin.size()!=volumes.size() || Zmax.size()!=volumes.size()){
+    cerr << "--w, --zmin and --zmax must have one value per organ (" << volumes.size() << ")" << endl;
+    return 1;
+  }
+  evaluators.push_back(new EvaluatorF(fm,w,Zmin,Zmax));
+
+  if(_sf_eval) sf_eval=_sf_eval.Get();
+  if(_of_eval) of_eval=_of_eval.Get();
+  if(sf_eval<0 || sf_eval>=evaluators.size() || of_eval<0 || of_eval>=evaluators.size()){
+    cerr << "--sf and --of must be in [0," << evaluators.size()-1 << "]" << endl;
+    return 1;
+  }
+
+  ofstream output_stream;
+  if(_output_file) output_stream.open (_output_file.Get().c_str(), ios::out);
+
+  // Angles of the plan: first line of the instance file (all the angles of the collimator if empty)
+  ifstream _ang_file(file.c_str(), ios::in);
+  string angles_str;
+  getline(_ang_file, angles_str);
+  _ang_file.close();
+  list<int> bac = get_angles(angles_str);
+  if(bac.empty()) bac = collimator.getAngles();
+
+  cout << endl << "##*********************************** INFO *********************************" << endl;
+  cout << "##   Evaluations: " << maxeval << endl;
+  cout << "##   Seed: " << seed << endl;
+  cout << "##   Apertures: " << max_apertures << endl;
+  cout << "##   Max intensity: " << max_intensity << endl;
+  cout << "##   Neighborhoods:";
+  for(auto n:neighborhoods) cout << ((n == NeighborhoodType::intensity)? " intensity" : " aperture");
+  cout << endl << "##   pr_neigh:";
+  for(double b:pr_neigh) cout << " " << b;
+  cout << endl << "##   Perturbation size: " << perturbation_size << endl;
+  cout << "##   Angles:";
+  for (int a : bac) cout << " " << a;
+  cout << endl << "##   Volumes: " << volumes.size() << endl;
+  cout << "##********************************** SEARCH ********************************" << endl;
+
+  std::clock_t begin_time = clock();
+  int used_evaluations=0;
+
+  Plan P (collimator, bac, max_apertures, max_intensity);
+  cout << "## Initial solution: " << evaluators[sf_eval]->eval(P) << endl;
+
+  ILS ils(evaluators, sf_eval, of_eval);
+  ils.iteratedLocalSearch(P, maxeval, neighborhoods, pr_neigh, perturbation_size,
+                          min_delta_eval, switch_patience, output_stream, used_evaluations,
+                          begin_time, _verbose);
+
+  // Re-evaluate the best plan w.r.t. the objective function
+  Plan& best = (ils.best_plan_of)? *ils.best_plan_of : P;
+  evaluators[of_eval]->eval(best);
+  for(auto ev:evaluators) if(ev!=evaluators[of_eval]) ev->incremental_eval();
+
+  if (output_stream.is_open()){
+    double used_time = double(clock() - begin_time) / CLOCKS_PER_SEC;
+    output_stream <<  used_evaluations <<";";
+    output_stream <<  used_time <<";";
+    if(dynamic_cast<EvaluatorGS*>(evaluators[of_eval]))
+      for (auto& score : dynamic_cast<EvaluatorGS*>(evaluators[of_eval])->scores )
+        output_stream << score.value << ";";
+    for(auto ev:evaluators)
+      output_stream << ev->get_evaluation() << ";";
+    output_stream << endl;
+  }
+
+  if(_fm_output) {
+    ofstream output_fm_stream(_fm_output.Get().c_str(), ios::out);
+    for(auto& organ : fm.getFM()){
+      for(double d : organ) output_fm_stream << d << ",";
+      output_fm_stream << endl;
     }
+  }
 
-  
-    if (_perturbation_size) perturbation_size = _perturbation_size.Get();
+  double best_of = (ils.best_plan_of)? ils.best_evals[of_eval] : evaluators[of_eval]->get_evaluation();
+  cout << "## Best solution found: " << best_of << endl;
 
-    // Archivos del problema
-    if (_file) file=_file.Get();
-    if (_file2) file2=_file2.Get();
-    if (_path) path=_path.Get();
-
-    int aux=chdir(path.c_str());
-    string mkdir = "mkdir output";
-    system(mkdir.c_str());
-
-    // Iniciar generador de numeros aleatorios
-    srand(seed);
-
-    // Create colimator object and volumes
-    Collimator collimator (file2);  //, get_angles(file, 5));
-    vector<Volume> volumes = createVolumes (file, collimator);
-    vector<Evaluator*> evaluators = createEvaluators(collimator, volumes, _evaluators.Get());
-
-    if(_sf_eval) sf_eval=_sf_eval.Get();
-    if(_of_eval) of_eval=_of_eval.Get();
-    
-    //if(_switch_patience) switch_patience=_switch_patience.Get();
-
-    //output file
-
-    ofstream output_stream;
-    if(_output_file) {
-        output_file=_output_file.Get();
-        output_stream.open (output_file.c_str(), ios::out);
-    }
-
-    cout << endl << "##*********************************** INFO *********************************" << endl;
-
-    cout << "##" << endl << "## Solver: "<< endl;
-    cout << "##   Evaluations: " << maxeval << endl;
-    cout << "##   Seed: " << seed << endl;
-
-    cout << "##   Apertures: " << max_apertures << endl;
-    cout << "##   Max intensity: " << max_intensity << endl;
-
-    cout << "##   Neighborhoods:";
-    for(auto neighborhood:neighborhoods){
-        if (neighborhood == NeighborhoodType::intensity)
-            cout << "intensity - ";
-        else if (neighborhood == NeighborhoodType::aperture)
-            cout << "aperture - ";
-    }
-
-    cout << endl << "##   Perturbation size: " << perturbation_size << endl;
-
-    cout << "##" << endl << "## Colimator configuration: "<< endl;
-    cout << "##   Stations: " << collimator.getNbAngles() << endl;
-    cout << "##   Angles: ";
-
-    for (int i=0; i<collimator.getNbAngles();i++)
-        cout << collimator.getAngle(i) << " ";
-    cout << endl;
-
-
-    cout << "##" << endl << "## Instance information: "<< endl;
-    cout << "##   Volumes: " << volumes.size() << endl;
-
-    cout << "##" << endl << "## Output files: " << endl;
-    if (_output_file)
-    cout << "##   Output file: " << output_file << endl;
-
-    cout << "##********************************** SEARCH ********************************" << endl;
-
-    ifstream _ang_file(file.c_str(), ios::in);
-    string angles_str;
-    getline(_ang_file, angles_str);
-    _ang_file.close();
-    list<int> bac = get_angles(angles_str);
-
-    cout << "pr_neigh: " ;
-    for(double b:pr_neigh) cout << b << " ";
-    cout << endl;
-
-
-    std::clock_t begin_time = clock();
-    int used_evaluations=0;
-
-
-    double cost = iterated_local_search(collimator, volumes, 
-            max_apertures, max_intensity, step_intensity, 
-            initial_setup, bac, 
-            evaluators, sf_eval, of_eval, 
-            maxeval, used_evaluations, neighborhoods, perturbation_size,
-            output_stream, begin_time, min_delta_eval, alpha,
-            switch_patience, pr_neigh, _verbose );
-
-    
-
-    
-    if (output_stream.is_open()){
-        for(auto ev:evaluators) ev->incremental_eval() ;
-        clock_t time_end = clock();
-        double used_time = double(time_end - begin_time) / CLOCKS_PER_SEC;
-        output_stream <<  used_evaluations <<";";
-        output_stream <<  used_time <<";";
-        for (auto score : dynamic_cast<EvaluatorGS*>(evaluators[of_eval])->scores )
-            output_stream << score.value << ";";
-        for(auto ev:evaluators)
-            output_stream << ev->get_evaluation() << ";";
-        output_stream << endl;
-        output_stream.close();
-    }
-
-    ofstream output_fm_stream;
-    if(_fm_output) {
-        string file=_fm_output.Get();
-        output_fm_stream.open (file.c_str(), ios::out);
-    }
-
-    for(int o=0; o< evaluators[0]->FM.size(); o++){
-        for(int i=0; i<evaluators[0]->FM[o].size(); i++){
-            output_fm_stream << evaluators[0]->FM[o][i] << ",";
-        }
-        output_fm_stream << endl;
-    }
-
-
-
-	return 0;
-
+  for(auto ev:evaluators) delete ev;
+  return 0;
 }
