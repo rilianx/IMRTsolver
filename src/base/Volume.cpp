@@ -80,18 +80,23 @@ void Volume::set_data(string file, string file_map_voxels, list<int> angles) {
   for(auto angle:angles)
     D[angle]=Matrix(nb_voxels, collimator.getNangleBeamlets(angle));
 
+  vector<int> ang_list(angles.begin(), angles.end());
+  vector<int> ang_size;
+  for(int a : ang_list) ang_size.push_back(collimator.getNangleBeamlets(a));
+
   for (int i=0; i<nb_voxels; i++) {
     const char* p = strchr(lines[i], '\t'); // skip the voxel id
-    auto ang = angles.begin();
-    int j=0;
+    int a=0, j=0;
     int r = line2row[i];
     while (p && *p == '\t') {
       p++;
       if (*p == '\0') break; // trailing tab
-      char* end;
-      double v = strtod(p, &end);
-      if (j >= collimator.getNangleBeamlets( *ang )) { ang++; j=0; }
-      D[ *ang ](r,j)=v;
+      const char* end;
+      double v;
+      if (p[0]=='0' && p[1]=='.' && p[2]=='0' && (p[3]=='\t' || p[3]=='\0')) { v=0.0; end=p+3; } // fast path
+      else { char* e; v = strtod(p, &e); end=e; }
+      if (j >= ang_size[a]) { a++; j=0; }
+      D[ ang_list[a] ](r,j)=v;
       j++;
       p = strchr(end, '\t');
     }
