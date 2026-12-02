@@ -196,6 +196,8 @@ int main(int argc, char** argv){
   args::ValueFlag<string> _fm_output (io_opt, "string",
     "File to output the dose of every voxel of the best solution (one line per organ)", {"output-fm"});
   args::Flag _verbose (io_opt, "bool", "Verbose", {"verbose"});
+  args::Flag _build_cache (io_opt, "bool",
+    "Only read the instance (creating the binary cache of its deposition files) and exit", {"build-cache"});
 
   try {
     parser.ParseCLI(argc, argv);
@@ -245,6 +247,10 @@ int main(int argc, char** argv){
   // Instance
   Collimator collimator (file2);
   vector<Volume> volumes = createVolumes (file, collimator);
+  if(_build_cache){
+    cout << "## Binary cache ready: " << file << endl;
+    return 0;
+  }
 
   // Evaluators: one per score file, and F as the last one
   FluenceMap fm(volumes, collimator);

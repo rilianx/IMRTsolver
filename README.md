@@ -30,9 +30,17 @@ tar -xzf TRT00X-instances.tar.gz
 
 ### Caché binario de las instancias
 
-La primera vez que se lee un archivo de deposición `X.dat` se crea `X.dat.bin` (matriz dispersa en binario, ~40% del
-tamaño del texto) y las siguientes ejecuciones lo usan: la carga de una instancia TRT baja de ~1,3 s a ~0,2 s. El caché
-se regenera si cambia el tamaño o la fecha de `X.dat`; para forzarlo basta con borrar los `.bin`.
+Después de descomprimir las instancias y compilar, conviene convertirlas a binario:
+
+```
+./convert_instances.sh        # usa todos los núcleos; ./convert_instances.sh 4 para 4 procesos
+```
+
+Para cada archivo de deposición `X.dat` se crea `X.dat.bin` al lado (matriz dispersa, ~40% del tamaño del texto; ~3,4 GB
+en total). La carga de una instancia TRT baja de ~1,3 s a ~0,2 s. Los `.bin` no se suben al repositorio (`data/` está en
+`.gitignore`). Si falta el `.bin`, o si cambió el tamaño o la fecha de `X.dat`, el solver lee el texto y lo regenera
+automáticamente. La conversión está en `src/base/Volume.cpp` (`read_text`, `read_cache`, `write_cache`) y
+`./AS --build-cache --file-dep=... --file-coord=...` convierte una sola instancia.
 
 ## Comando ejecución
 
