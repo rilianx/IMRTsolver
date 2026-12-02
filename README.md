@@ -99,9 +99,12 @@ Los órganos se numeran en el orden en que aparecen en el archivo de la instanci
 - `--sf-mix=λ`: la función de búsqueda es el evaluador `--sf` + λ·F.
 - vecindario `swap` (requiere `--targeted`), p. ej. `--neighborhoods=swap,aperture,intensity --pr-neigh=1.0,0.2,1.0`:
   con el plan admisible, baja un beamlet A que alivia los órganos y sube un beamlet B de la misma estación que compensa
-  los vóxeles fríos del tumor; los pares se eligen y ordenan con el gradiente (`--swap-candidates`, 6 por estación).
+  los vóxeles fríos del tumor; los pares se eligen y ordenan con el gradiente (`--swap-candidates`, 6 por estación) y se
+  descartan, antes de evaluarlos, los que dejarían el plan no admisible (cálculo exacto: la dosis es lineal en las
+  intensidades).
 
-Configuración recomendada (mejor en las 14 instancias CERR que la del paper, en menos tiempo):
+Configuración recomendada (mejor en las 14 instancias CERR que la del paper a igual tiempo; alcanza en 7,5 s la calidad
+que la del paper logra en 30 s; curva en `experiments/curve_cerr.png`):
 
 ```
 ./AS --maxeval=10000 --min-delta=1e-5 --perturbation-size=3 --targeted \

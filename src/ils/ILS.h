@@ -130,12 +130,10 @@ private:
   // swap moves: (beamlet A decreased, beamlet B increased) of each move
   vector< pair<int,int> > swap_pairs;
   int swap_candidates=6;
-  bool swap_exact=false;
   vector<NeighborMove> getSwapMoves(Plan& P);
   static list<pair<int,double> > apply_swap(Station& s, pair<int,int> ab);
 public:
   void set_swap_candidates(int n){ swap_candidates=n; }
-  void set_swap_exact(bool e){ swap_exact=e; }
 private:
 };
 

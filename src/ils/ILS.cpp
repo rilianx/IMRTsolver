@@ -408,7 +408,7 @@ list<pair<int,double> > ILS::apply_swap(Station& s, pair<int,int> ab){
  * tumor voxels) and a cold part c (cold tumor voxels, <= 0):
  *  A candidates (decrease): valid decrease, g > 0, best g/|c| (organ relief per cold loss)
  *  B candidates (increase): valid increase, c < 0, best |c|/g (cold gain per organ cost)
- * A pair is kept if the predicted cold change is >= 0 and the predicted organ change is < 0;
+ * A pair is kept if the predicted organ change is < 0 and the plan stays admissible (computed exactly);
  * pairs are sorted by predicted organ change. */
 vector<NeighborMove> ILS::getSwapMoves(Plan& P){
   vector<NeighborMove> moves;
@@ -468,11 +468,9 @@ vector<NeighborMove> ILS::getSwapMoves(Plan& P){
       for(int ib=0; ib<nb; ib++){
         int a = get<1>(A[ia]), b = get<1>(B[ib]);
         if(a==b) continue;
-        double dcold = -get<2>(A[ia])*get<4>(A[ia]) + get<2>(B[ib])*get<4>(B[ib]); // change of the cold term (<=0 is good)
         double dorg  = -get<2>(A[ia])*get<3>(A[ia]) + get<2>(B[ib])*get<3>(B[ib]);
         if(dorg >= 0) continue;
-        if(swap_exact){ if(!stays_admissible(s->getAngle(), a, get<2>(A[ia]), b, get<2>(B[ib]))) continue; }
-        else if(dcold > 0) continue;
+        if(!stays_admissible(s->getAngle(), a, get<2>(A[ia]), b, get<2>(B[ib]))) continue;
         swap_pairs.push_back(make_pair(a,b));
         pred.push_back(make_pair(dorg, moves.size()));
         moves.push_back({NeighborMove::SWAP, st, (int) swap_pairs.size()-1, 0, 0});

@@ -195,7 +195,6 @@ int main(int argc, char** argv){
     {"targeted"});
   args::ValueFlag<int> _swap_cand (objfunct, "int",
     "Swap neighborhood: candidates to decrease/increase per station (6)", {"swap-candidates"});
-  args::Flag _swap_exact (objfunct, "bool", "Swap neighborhood: exact admissibility filter", {"swap-exact"});
   args::ValueFlag<string> _w (objfunct, "string", "Weights of the organs in F (1,1,5)", {"w"});
   args::ValueFlag<string> _zmin (objfunct, "string", "Minimum doses of the organs in F (0,0,76)", {"zmin"});
   args::ValueFlag<string> _zmax (objfunct, "string", "Maximum doses of the organs in F (65,65,76)", {"zmax"});
@@ -331,7 +330,6 @@ int main(int argc, char** argv){
   for(auto n:neighborhoods)
     if(n == NeighborhoodType::swap && !_targeted){ cerr << "the swap neighborhood needs --targeted" << endl; return 1; }
   if(_swap_cand) ils.set_swap_candidates(_swap_cand.Get());
-  if(_swap_exact) ils.set_swap_exact(true);
   ils.iteratedLocalSearch(P, maxeval, neighborhoods, pr_neigh, perturbation_size,
                           min_delta_eval, switch_patience, output_stream, used_evaluations,
                           begin_time, _verbose);

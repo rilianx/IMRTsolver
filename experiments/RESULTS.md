@@ -91,3 +91,35 @@ CERR (14 instancias × 10 semillas):
 
 El intercambio también es mejor que `--targeted` solo en las 14 instancias (p = 1e-4). Su calidad es comparable a la
 de la base con 50 000 evaluaciones (-0.076 en 3 instancias, 27 s).
+
+## Filtro exacto de admisibilidad en los intercambios
+
+La dosis es lineal en las intensidades: el número de vóxeles del PTV bajo 72.2 Gy después de un intercambio se calcula
+exactamente recorriendo las columnas de A y B, y los pares que romperían la admisibilidad se descartan sin evaluarlos
+(ahora es el comportamiento del vecindario `swap`; las campañas `swap3/6/12` de arriba usaban el filtro aproximado).
+
+Diagnóstico (semilla 1): intercambios que rompen la admisibilidad 4807 → 12 (TRT002_07), 1604 → 1 (TRT001_03),
+1523 → 37 (TRT004_00); aceptación 2-5% → 10-23%.
+
+Banco TRT: -0.0835 frente a -0.0817 con el filtro aproximado (17/3, p = 0.002); con 12 candidatos -0.0844 (16/4 vs 6,
+p = 0.012) pero más lento: a igual tiempo 6 y 12 candidatos son equivalentes (curva abajo), se deja 6.
+
+## Curva calidad-tiempo (CERR, 14 instancias × 5 semillas, 50 000 evaluaciones)
+
+`python3 experiments/curve.py curve_base curve_swap6x curve_swap12x`; figura `experiments/curve_cerr.png`, datos
+`experiments/curve_cerr.csv`. Mejor gs_oar alcanzado hasta cada tiempo de CPU de la búsqueda (promedio por instancia y
+luego entre instancias; "-" mientras alguna corrida no es admisible):
+
+| tiempo (s) | base (paper) | swap, 6 cand. | swap, 12 cand. |
+|---|---|---|---|
+| 3 | -0.0650 | - | - |
+| 4 | -0.0689 | -0.0751 | -0.0754 |
+| 5 | -0.0708 | -0.0772 | -0.0773 |
+| 8 | -0.0741 | -0.0799 | -0.0798 |
+| 10 | -0.0754 | -0.0811 | -0.0806 |
+| 15 | -0.0772 | -0.0828 | -0.0826 |
+| 20 | -0.0782 | -0.0836 | -0.0838 |
+| 30 | -0.0794 | -0.0850 | -0.0853 |
+
+Base vs swap (6 candidatos) a igual tiempo: mejor en 14/14 instancias a 5, 10 y 30 s (Wilcoxon p = 1.2e-4 en cada
+caso). El swap alcanza a los 7.5 s la calidad que la base logra a los 30 s.
