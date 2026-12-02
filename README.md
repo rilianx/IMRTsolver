@@ -117,3 +117,9 @@ Solo está implementado el modo gs_ils76:
 
 - **Función objetivo ILS**: gs_ils76
 - **Función objetivo final**: gs_oar76
+
+### fwk4exps
+
+`fwk4exps/config2025.txt` compara configuraciones del ILS con `fwk4exps/fwk4exps.py`, usando `fwk4exps/wrapper_f4e.py`
+(mismos argumentos que `wrapper_irace.py`, ejecutado desde la carpeta `fwk4exps`). Los experimentos anteriores
+(irace de `mse76`, comparaciones de 2022, gráficos del paper con F) están en la historia de git.
