@@ -1,0 +1,9 @@
+# name     switch       type  values
+eps        "eps "       o     (1e-5, 1e-4, 1e-3)
+pr1        "pr1 "       r     (0.05, 1.0)
+psize      "psize "     i     (1, 10)
+wptv       "wptv "      r     (1, 10)
+zo1        "zo1 "       r     (30, 70)
+zo2        "zo2 "       r     (30, 70)
+zminptv    "zminptv "   r     (72, 80)
+dzptv      "dzptv "     r     (0, 8)

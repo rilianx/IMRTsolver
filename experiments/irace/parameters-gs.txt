@@ -1,0 +1,5 @@
+# name     switch       type  values
+eps        "eps "       o     (1e-6, 1e-5, 1e-4)
+pr1        "pr1 "       r     (0.05, 1.0)
+psize      "psize "     i     (1, 10)
+swapcand   "swapcand "  i     (2, 12)

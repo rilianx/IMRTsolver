@@ -39,3 +39,5 @@ extras/toPNG/*.png
 #*
 /experiments/results/
 __pycache__/
+/experiments/irace/AS_irace
+/experiments/irace/exec-*/

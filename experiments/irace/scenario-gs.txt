@@ -1,0 +1,11 @@
+parameterFile = "parameters-gs.txt"
+configurationsFile = "initial-gs.txt"
+targetRunner = "runner-gs.sh"
+trainInstancesFile = "../bank_trt20.txt"
+trainInstancesDir = ""
+execDir = "exec-gs"
+logFile = "irace.Rdata"
+maxExperiments = 1500
+firstTest = 20
+parallel = 4
+seed = 1
