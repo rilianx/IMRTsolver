@@ -55,12 +55,11 @@ vector<std::string> split(const std::string& s, char delimiter)
 
 
 void load_scores(list<Score>& scores, ifstream& indata){
-    while ( !indata.eof() ) {
-      string type;
+    string type;
+    while ( indata >> type ) {
       double x, min_value, max_value, weight;
       int organ;
       Score::Type t;
-      indata >> type;
       if (type[0]=='#'){
         string aux;
         getline(indata,aux);
@@ -69,9 +68,9 @@ void load_scores(list<Score>& scores, ifstream& indata){
 
       indata >>  x >> organ >> min_value >> max_value >> weight;
       //cout <<  type << " " << x  << " "<< organ << " " << min_value <<  " " << max_value << " " <<  weight << endl;
-      if (type=="D") t = Score::D; 
-      else if (type=="V") t=Score::V;
+      if (type=="D") t = Score::D;
       else if (type=="Dmean") t= Score::Dmean;
+      else throw invalid_argument("unknown score type: "+type);
 
       scores.push_back(Score(t,x,organ,min_value,max_value,weight));
     }
