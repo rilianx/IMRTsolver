@@ -63,6 +63,7 @@ private:
 	// workspace for compute_deltaFM
 	mutable vector< vector<double> > acc;
 	mutable vector< vector<char> > touched;
+	mutable vector<int> keys_ws;
 };
 
 /* Abstract Evaluator

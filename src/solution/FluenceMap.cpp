@@ -60,10 +60,23 @@ void FluenceMap::computeFM(const Plan& p){
 const DeltaFM& FluenceMap::compute_deltaFM(const list< pair< int, double > >& changes, double angle) const{
 	auto& cols = beamlet2voxels.at(angle);
 	for(int o=0; o<nb_organs; o++){
-		deltaFM[o].clear();
+		vector< pair<int,double> >& d = deltaFM[o];
+		d.clear();
 		if(cols[o].empty()) continue;
 
-		vector<int> keys;
+		// a single beamlet: its column is already sorted by voxel
+		if(changes.size()==1){
+			double delta_intensity = changes.front().second;
+			for(auto& kd : cols[o][changes.front().first]){
+				double delta = kd.second*delta_intensity;
+				if(delta != 0.0) d.push_back(make_pair(kd.first, delta));
+			}
+			continue;
+		}
+
+		// several beamlets: accumulate the changes of each voxel (in the order of the changes)
+		vector<int>& keys = keys_ws;
+		keys.clear();
 		for (auto& let : changes){
 			for(auto& kd : cols[o][let.first]){
 				int k = kd.first;
@@ -71,10 +84,20 @@ const DeltaFM& FluenceMap::compute_deltaFM(const list< pair< int, double > >& ch
 				acc[o][k] += kd.second*let.second;
 			}
 		}
-		std::sort(keys.begin(), keys.end());
-		for(int k : keys){
-			if(acc[o][k] != 0.0) deltaFM[o].push_back(make_pair(k, acc[o][k]));
-			acc[o][k] = 0.0; touched[o][k] = 0;
+
+		// collect the voxels in increasing order
+		if(keys.size() > nb_voxels[o]/16){
+			for(int k=0; k<nb_voxels[o]; k++){
+				if(!touched[o][k]) continue;
+				if(acc[o][k] != 0.0) d.push_back(make_pair(k, acc[o][k]));
+				acc[o][k] = 0.0; touched[o][k] = 0;
+			}
+		}else{
+			std::sort(keys.begin(), keys.end());
+			for(int k : keys){
+				if(acc[o][k] != 0.0) d.push_back(make_pair(k, acc[o][k]));
+				acc[o][k] = 0.0; touched[o][k] = 0;
+			}
 		}
 	}
 	return deltaFM;

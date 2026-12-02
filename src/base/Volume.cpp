@@ -6,6 +6,9 @@
  */
 
 #include <regex>
+#include <cstring>
+#include <cstdlib>
+#include <iterator>
 #include <vector>
 #include <fstream>
 #include <sstream>
@@ -49,38 +52,48 @@ void Volume::set_data(string file, string file_map_voxels, list<int> angles) {
   cout << "reading file " << file << "..." <<endl;
   cout << "reading file " << file_map_voxels << "..." <<endl;
 
-  ifstream myfile (file);
+  ifstream myfile (file, ios::binary);
   ifstream indexfile (file_map_voxels);
   if (!myfile.is_open() || !indexfile.is_open())
     throw runtime_error("error reading file: " + file + " or " + file_map_voxels);
 
   if(angles.size()==0) angles=collimator.getAngles();
 
-  string line;
-  vector<string> lines;
+  // whole file in memory, split in lines
+  string content((istreambuf_iterator<char>(myfile)), istreambuf_iterator<char>());
+  myfile.close();
+  vector<const char*> lines;
+  for(size_t pos = content.find('\n'); pos != string::npos && pos+1 < content.size(); pos = content.find('\n', pos+1)){
+    content[pos] = '\0';
+    lines.push_back(&content[pos+1]); //the first line (header) is skipped
+  }
+  if(!content.empty() && content.back()=='\n') content.back()='\0';
+
   map<int,int> line2row;
-  getline (myfile,line); //header
-  while (getline (myfile,line) ){
+  for(size_t l=0; l<lines.size(); l++){
     int lin, id, row;
     indexfile >> lin >> id >> row;
     line2row[row]=lin-1;
-    lines.push_back(line);
   }
-  myfile.close();
   nb_voxels = lines.size()-1; // the last line is not a voxel
 
   for(auto angle:angles)
     D[angle]=Matrix(nb_voxels, collimator.getNangleBeamlets(angle));
 
   for (int i=0; i<nb_voxels; i++) {
-    stringstream ss(lines[i]);
-    getline(ss, line, '\t'); // voxel id
+    const char* p = strchr(lines[i], '\t'); // skip the voxel id
     auto ang = angles.begin();
     int j=0;
-    while (getline(ss, line, '\t') ) {
+    int r = line2row[i];
+    while (p && *p == '\t') {
+      p++;
+      if (*p == '\0') break; // trailing tab
+      char* end;
+      double v = strtod(p, &end);
       if (j >= collimator.getNangleBeamlets( *ang )) { ang++; j=0; }
-      D[ *ang ](line2row[i],j)=atof(line.c_str());
+      D[ *ang ](r,j)=v;
       j++;
+      p = strchr(end, '\t');
     }
   }
 }
