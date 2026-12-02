@@ -416,6 +416,38 @@ vector<NeighborMove> ILS::getSwapMoves(Plan& P){
   if(!target_gs || !target_admissible()) return moves;
   compute_gradient(P);
 
+  // exact admissibility check of a swap: the dose is linear in the intensities, so the number of tumor
+  // voxels below the minimum after the swap is computed from the columns of A and B
+  const FluenceMap& fm = target_gs->fm_structure;
+  const vector< vector<double> >& FM = fm.getFM();
+  struct TumorCrit { int o; int idx; double min; int below; };
+  vector<TumorCrit> tumor;
+  for(const Score& sc : target_gs->scores){
+    if(sc.t!=Score::D || sc.min_value<=0) continue;
+    int n = FM[sc.organ].size(), below=0;
+    for(double d : FM[sc.organ]) if(d < sc.min_value) below++;
+    tumor.push_back({sc.organ, (int) ((n-1)*(1.0-sc.x/100.0)), sc.min_value, below});
+  }
+  auto stays_admissible = [&](int angle, int a, double dA, int b, double dB){
+    for(auto& t : tumor){
+      const SparseDeposition* dep = fm.getDeposition(angle, t.o);
+      if(!dep) continue;
+      const vector< pair<int,double> >& ca = (*dep)[a];
+      const vector< pair<int,double> >& cb = (*dep)[b];
+      const vector<double>& f = FM[t.o];
+      int below = t.below; size_t i=0, j=0;
+      while(i<ca.size() || j<cb.size()){
+        int k; double delta=0.0;
+        if(j>=cb.size() || (i<ca.size() && ca[i].first < cb[j].first)) { k=ca[i].first; delta=-dA*ca[i].second; i++; }
+        else if(i>=ca.size() || cb[j].first < ca[i].first) { k=cb[j].first; delta=dB*cb[j].second; j++; }
+        else { k=ca[i].first; delta=-dA*ca[i].second+dB*cb[j].second; i++; j++; }
+        below += (f[k]+delta < t.min) - (f[k] < t.min);
+      }
+      if(below > t.idx) return false;
+    }
+    return true;
+  };
+
   vector< pair<double,int> > pred;
   int st=0;
   for(Station* s : P.get_stations()){
@@ -438,7 +470,9 @@ vector<NeighborMove> ILS::getSwapMoves(Plan& P){
         if(a==b) continue;
         double dcold = -get<2>(A[ia])*get<4>(A[ia]) + get<2>(B[ib])*get<4>(B[ib]); // change of the cold term (<=0 is good)
         double dorg  = -get<2>(A[ia])*get<3>(A[ia]) + get<2>(B[ib])*get<3>(B[ib]);
-        if(dcold > 0 || dorg >= 0) continue;
+        if(dorg >= 0) continue;
+        if(swap_exact){ if(!stays_admissible(s->getAngle(), a, get<2>(A[ia]), b, get<2>(B[ib]))) continue; }
+        else if(dcold > 0) continue;
         swap_pairs.push_back(make_pair(a,b));
         pred.push_back(make_pair(dorg, moves.size()));
         moves.push_back({NeighborMove::SWAP, st, (int) swap_pairs.size()-1, 0, 0});
