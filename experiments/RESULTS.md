@@ -38,5 +38,10 @@ Dmax ≤ 81.32 con D95 ≥ 72.2 exige ≤ 1.126 y tampoco lo logra la búsqueda 
 | ε = 1e-5 + `--targeted` | -0.0730 | 10/4 vs base | 0.02 | 5.9 |
 | base con 11200 evaluaciones (igual tiempo) | -0.0720 | | | 5.8 |
 | ε = 1e-5 + `--targeted` vs base a igual tiempo | | 9/5 | 0.5 | |
+| ε = 1e-5 + `--targeted`, gradiente solo con plan admisible (commit posterior) | -0.0730 | 10/4 vs base | 0.02 | 4.6 |
+
+El gradiente se calculaba en cada iteración pero solo se usa con el plan admisible (7-26% de las llamadas); calcularlo
+solo entonces da los mismos resultados en menos tiempo (4.6 s frente a 5.3 s de la base): la variante es mejor que la
+base usando menos tiempo.
 
 Presupuesto (3 instancias CERR × 3 semillas, base): 10k → -0.067, 20k → -0.072, 30k → -0.074, 50k → -0.076 (27 s).
