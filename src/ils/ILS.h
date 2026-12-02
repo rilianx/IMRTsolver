@@ -117,7 +117,7 @@ private:
   map<int, vector<double> > colsum;
   // grad[station][b]: approximate derivative of gs w.r.t. the intensity of the beamlet
   vector< vector<double> > grad;
-  bool admissible_now;
+  bool target_admissible();
   void compute_gradient(Plan& P);
   void sort_by_prediction(Plan& P, vector<NeighborMove>& moves);
 };

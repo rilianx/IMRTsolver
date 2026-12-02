@@ -302,9 +302,21 @@ void ILS::set_targeted(EvaluatorGS* gs){
 }
 
 // gradient of the global score w.r.t. the intensity of each beamlet of each station
+// the tumor criteria (D x >= min) of the target evaluator hold in the current fluence map
+bool ILS::target_admissible(){
+  const vector< vector<double> >& FM = target_gs->fm_structure.getFM();
+  for(const Score& sc : target_gs->scores){
+    if(sc.t!=Score::D || sc.min_value<=0) continue;
+    vector<double> d = FM[sc.organ];
+    int idx = (d.size()-1)*(1.0-sc.x/100.0);
+    nth_element(d.begin(), d.begin()+idx, d.end());
+    if(d[idx] < sc.min_value) return false;
+  }
+  return true;
+}
+
 void ILS::compute_gradient(Plan& P){
   const vector< vector<double> >& FM = target_gs->fm_structure.getFM();
-  admissible_now = true;
   // weights of the voxels in the cold (tumor) and hot sets
   vector< vector< pair<int,double> > > vw(FM.size());
   for(const Score& sc : target_gs->scores){
@@ -316,7 +328,6 @@ void ILS::compute_gradient(Plan& P){
       int idx = (n-1)*(1.0-sc.x/100.0);
       nth_element(dk.begin(), dk.begin()+idx, dk.end());
       double v = max(dk[idx].first, 1e-6);
-      if(sc.t==Score::D && v < sc.min_value) admissible_now = false;
       double wv = -sc.weight*sc.min_value/(v*v)/(idx+1);
       for(int i=0;i<=idx;i++) vw[o].push_back(make_pair(dk[i].second, wv));
     }else{ // upper bound on a percentile: hottest voxels (at least 1%)
@@ -341,8 +352,9 @@ void ILS::compute_gradient(Plan& P){
 
 // moves predicted to improve first (sorted by predicted improvement), then the others (shuffled)
 void ILS::sort_by_prediction(Plan& P, vector<NeighborMove>& moves){
+  // far from admissibility the linear prediction is poor: keep the random order
+  if(!target_admissible()) return;
   compute_gradient(P);
-  if(!admissible_now) return; // far from admissibility the linear prediction is poor
   vector< pair<double,int> > pred(moves.size());
   for(int i=0;i<moves.size();i++){
     NeighborMove& m = moves[i];
