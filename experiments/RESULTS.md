@@ -45,3 +45,17 @@ solo entonces da los mismos resultados en menos tiempo (4.6 s frente a 5.3 s de 
 base usando menos tiempo.
 
 Presupuesto (3 instancias CERR × 3 semillas, base): 10k → -0.067, 20k → -0.072, 30k → -0.074, 50k → -0.076 (27 s).
+
+## Movimientos compuestos (varios beamlets a la vez), descartados
+
+Vecindario `compound` (k = 16, 8, 4, 2 beamlets de una estación con la mejor mejora predicha por el gradiente, aplicados
+como secuencia de movimientos de beamlet válidos y evaluados una vez), solo con plan admisible. Banco TRT, ε = 1e-5,
+`--targeted`: -0.0779 frente a -0.0780 sin el vecindario (8/12, p = 0.73), +10% de tiempo; 203 compuestos aceptados
+frente a 39 295 movimientos de beamlet.
+
+Diagnóstico (TRT002_07, TRT001_03): el plan queda en el borde D95 = 72.2. Con el gradiente usado por `--targeted`
+(que incluye el término del tumor) los compuestos rompen la admisibilidad (delta real medio +0.4 a +0.75, predicho
+-0.001 a -0.003). Si se excluyen los beamlets que reducen la dosis de los vóxeles fríos, todos empeoran levemente
+(+0.0002 a +0.004); con el gradiente correcto de GS2 admisible (sin término del tumor) no queda ningún candidato:
+casi todo beamlet que se puede reducir toca un vóxel frío. Mejorar exige intercambios (bajar donde se alivian los órganos
+y subir donde se compensan los vóxeles fríos), que el ILS hace con muchos pasos pequeños alternados.
