@@ -80,6 +80,8 @@ public:
    * (first-order approximation) are explored first, sorted by predicted improvement. */
   // (only once the plan is admissible: far from admissibility the prediction is poor)
   void set_targeted(EvaluatorGS* gs);
+  // targeted neighborhoods for the quadratic penalty F (Zmin, Zmax, w of the evaluator)
+  void set_targeted_F(Evaluator* f, int every=20){ target_f=f; grad_every=every; }
 
   // best value found for each evaluator
   vector<double> best_evals;
@@ -115,12 +117,19 @@ private:
 
   // targeting
   EvaluatorGS* target_gs=NULL;
+  // targeting with the quadratic penalty F (exact gradient, recomputed every grad_every accepted moves)
+  Evaluator* target_f=NULL;
+  int grad_every=20;
+  long accepted_moves=0, grad_moves=-1;
+  void compute_gradient_F(Plan& P);
   // rows[angle][o][k] = (b, dose) for the voxels of the organs with percentile criteria
   map<int, vector< vector< vector< pair<int,double> > > > > rows;
   // colsum[angle][b] = sum over the organs with Dmean criteria of w/(max*n) * dose of the beamlet in the organ
   map<int, vector<double> > colsum;
   // grad[station][b]: approximate derivative of gs w.r.t. the intensity of the beamlet
   vector< vector<double> > grad;
+  // diagonal second derivative (F targeting)
+  vector< vector<double> > hess;
   // part of grad due to the cold tumor voxels
   vector< vector<double> > grad_cold;
   bool target_admissible();

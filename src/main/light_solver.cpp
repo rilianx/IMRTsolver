@@ -162,6 +162,8 @@ int main(int argc, char** argv){
   args::ValueFlag<int> _maxeval (budget, "int", "Number of evaluations (" + to_string(maxeval)+ ")", {"maxeval"});
 
   args::Group isetup (parser, "Initial collimator setup:");
+  args::ValueFlag<int> _max_intensity (isetup, "int",
+    "Maximum intensity of a beamlet (" + to_string(max_intensity)+")", {"max-intensity"});
   args::ValueFlag<int> _max_apertures (isetup, "int",
     "Number of apertures per angle (station) (" + to_string(max_apertures)+")", {"max-apertures"});
 
@@ -195,6 +197,8 @@ int main(int argc, char** argv){
     {"targeted"});
   args::ValueFlag<int> _swap_cand (objfunct, "int",
     "Swap neighborhood: candidates to decrease/increase per station (6)", {"swap-candidates"});
+  args::ValueFlag<int> _grad_every (objfunct, "int",
+    "Targeted neighborhoods with F: accepted moves between gradient recomputations (20)", {"grad-every"});
   args::ValueFlag<string> _w (objfunct, "string", "Weights of the organs in F (1,1,5)", {"w"});
   args::ValueFlag<string> _zmin (objfunct, "string", "Minimum doses of the organs in F (0,0,76)", {"zmin"});
   args::ValueFlag<string> _zmax (objfunct, "string", "Maximum doses of the organs in F (65,65,76)", {"zmax"});
@@ -225,6 +229,7 @@ int main(int argc, char** argv){
   if(_maxeval) maxeval = _maxeval.Get();
   if(_seed) seed = _seed.Get();
   if(_max_apertures) max_apertures=_max_apertures.Get();
+  if(_max_intensity) max_intensity=_max_intensity.Get();
   if(_min_delta_eval) min_delta_eval=_min_delta_eval.Get();
   if(_perturbation_size) perturbation_size = _perturbation_size.Get();
   if(_switch_patience) switch_patience = _switch_patience.Get();
@@ -324,8 +329,10 @@ int main(int argc, char** argv){
   ILS ils(evaluators, sf_eval, of_eval, sf);
   if(_targeted){
     EvaluatorGS* gs = dynamic_cast<EvaluatorGS*>(evaluators[sf_eval]);
-    if(!gs){ cerr << "--targeted needs a GS evaluator as search function" << endl; return 1; }
-    ils.set_targeted(gs);
+    if(gs) ils.set_targeted(gs);
+    else if(dynamic_cast<EvaluatorF*>(evaluators[sf_eval]))
+      ils.set_targeted_F(evaluators[sf_eval], (_grad_every)? _grad_every.Get() : 20);
+    else { cerr << "--targeted needs a GS or F evaluator as search function" << endl; return 1; }
   }
   for(auto n:neighborhoods)
     if(n == NeighborhoodType::swap && !_targeted){ cerr << "the swap neighborhood needs --targeted" << endl; return 1; }

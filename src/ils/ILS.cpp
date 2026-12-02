@@ -57,6 +57,7 @@ double ILS::FILocalSearch (Plan& current_plan, int max_evaluations,
                            ofstream& output_stream, int& used_evaluations, std::clock_t time_begin,
                            bool verbose) {
   double current_eval = SF_evaluator->eval(current_plan);
+  grad_moves = -1; // the plan changed (perturbation): recompute the gradient
   double best_OF = OF_evaluator->incremental_eval();
   int OF_no_improv=0;
 
@@ -80,6 +81,7 @@ double ILS::FILocalSearch (Plan& current_plan, int max_evaluations,
 
       if( -delta_eval >= min_delta_eval ) {
         improvement = true;
+        accepted_moves++;
         break;
       }
       if (max_evaluations!=0 && used_evaluations>=max_evaluations) break;
@@ -219,7 +221,7 @@ vector < NeighborMove> ILS::getNeighborhood(Plan& current_plan, NeighborhoodType
   if (ls_neighborhood == intensity || ls_neighborhood == aperture){
     vector<NeighborMove> moves = (ls_neighborhood == intensity)?
       getShuffledLevelMoves(current_plan) : getShuffledBeamletMoves(current_plan);
-    if (target_gs) sort_by_prediction(current_plan, moves);
+    if (target_gs || target_f) sort_by_prediction(current_plan, moves);
     return moves;
   }
 
@@ -368,25 +370,35 @@ void ILS::compute_gradient(Plan& P){
 
 // moves predicted to improve first (sorted by predicted improvement), then the others (shuffled)
 void ILS::sort_by_prediction(Plan& P, vector<NeighborMove>& moves){
-  // far from admissibility the linear prediction is poor: keep the random order
-  if(!target_admissible()) return;
-  compute_gradient(P);
+  if(target_f){
+    if(grad_moves<0 || accepted_moves-grad_moves >= grad_every){ compute_gradient_F(P); grad_moves=accepted_moves; }
+  }else{
+    // far from admissibility the linear prediction is poor: keep the random order
+    if(!target_admissible()) return;
+    compute_gradient(P);
+  }
   vector< pair<double,int> > pred(moves.size());
   for(int i=0;i<moves.size();i++){
     NeighborMove& m = moves[i];
     double p=0.0;
-    if(m.type==NeighborMove::BEAMLET) p = m.action*grad[m.station_id][m.beamlet_id];
+    if(m.type==NeighborMove::BEAMLET && !target_f) p = m.action*grad[m.station_id][m.beamlet_id];
     else{
+      // F: second-order prediction with the actual intensity changes
       list<pair<int,double> > ch = get_changes_in_fm(P, m);
-      for(auto& bd : ch) p += bd.second*grad[m.station_id][bd.first];
+      for(auto& bd : ch){
+        p += bd.second*grad[m.station_id][bd.first];
+        if(target_f) p += 0.5*bd.second*bd.second*hess[m.station_id][bd.first];
+      }
       if(ch.empty()) p = numeric_limits<double>::infinity();
     }
     pred[i]=make_pair(p,i);
   }
-  stable_sort(pred.begin(), pred.end(), [](const pair<double,int>& a, const pair<double,int>& b){
+  // GS: predicted improvements sorted; F: only partitioned (keeping the random order works better)
+  bool sorted_pred = (target_f==NULL);
+  stable_sort(pred.begin(), pred.end(), [sorted_pred](const pair<double,int>& a, const pair<double,int>& b){
     bool na=a.first<0, nb=b.first<0;
     if(na!=nb) return na;
-    return na && a.first<b.first;
+    return sorted_pred && na && a.first<b.first;
   });
   vector<NeighborMove> sorted(moves.size());
   for(int i=0;i<moves.size();i++) sorted[i]=moves[pred[i].second];
@@ -481,6 +493,51 @@ vector<NeighborMove> ILS::getSwapMoves(Plan& P){
   vector<NeighborMove> sorted;
   for(auto& pi : pred) sorted.push_back(moves[pi.second]);
   return sorted;
+}
+
+
+/* Exact gradient of the quadratic penalty F w.r.t. the intensity of each beamlet:
+ *   dF/dd_k = 2 w_o/n_o (d_k - Zmax_o) if d_k > Zmax_o,  -2 w_o/n_o (Zmin_o - d_k) if d_k < Zmin_o */
+void ILS::compute_gradient_F(Plan& P){
+  const FluenceMap& fm = target_f->fm_structure;
+  const vector< vector<double> >& FM = fm.getFM();
+  vector< vector<double> > deriv(FM.size());
+  for(int o=0;o<FM.size();o++){
+    int n=FM[o].size(); deriv[o].assign(n, 0.0);
+    double w=target_f->w[o], zmin=target_f->Zmin[o], zmax=target_f->Zmax[o];
+    for(int k=0;k<n;k++){
+      double d=FM[o][k];
+      if(d > zmax) deriv[o][k] = 2*w*(d-zmax)/n;
+      else if(d < zmin) deriv[o][k] = -2*w*(zmin-d)/n;
+    }
+  }
+  // diagonal of the hessian: 2 w_o/n_o dep^2 over the penalized voxels (approximation: the voxels
+  // penalized now, or reachable for the tumor, whose interval Zmin=Zmax is degenerate)
+  vector< vector<double> > curv(FM.size());
+  for(int o=0;o<FM.size();o++){
+    int n=FM[o].size(); curv[o].assign(n, 0.0);
+    double w=target_f->w[o], zmin=target_f->Zmin[o], zmax=target_f->Zmax[o];
+    for(int k=0;k<n;k++)
+      if(FM[o][k] > zmax || FM[o][k] < zmin || zmin >= zmax) curv[o][k] = 2*w/n;
+  }
+  grad.resize(P.getNStations());
+  hess.resize(P.getNStations());
+  int st=0;
+  for(Station* s : P.get_stations()){
+    int a = s->getAngle();
+    grad[st].assign(s->beam2pos.size(), 0.0);
+    hess[st].assign(s->beam2pos.size(), 0.0);
+    for(int o=0;o<FM.size();o++){
+      const SparseDeposition* dep = fm.getDeposition(a,o);
+      if(!dep) continue;
+      for(int b=0;b<dep->size() && b<grad[st].size();b++){
+        double g=0.0, h=0.0;
+        for(auto& kd : (*dep)[b]){ g += kd.second*deriv[o][kd.first]; h += kd.second*kd.second*curv[o][kd.first]; }
+        grad[st][b] += g; hess[st][b] += h;
+      }
+    }
+    st++;
+  }
 }
 
 }
