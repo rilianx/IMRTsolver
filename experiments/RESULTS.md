@@ -383,3 +383,41 @@ Tiempos medidos con 4 corridas en paralelo en 4 CPU; conviene re-medirlos en una
 | z irace (sin bug) | -0.0148 | 73.75 | 79.39 | 44.64 | 51.82 | 13.3 | 2.7 |
 | GS v2 sin dosis alta | -0.0785 | 72.20 | 78.70 | 32.50 | 39.31 | 13.3 | 6.5 |
 | GS+HD v2 | -0.0774 | 72.20 | 78.51 | 32.76 | 39.75 | 7.7 | 8.8 |
+
+## Línea base convexa: FMO + redondeo entregable, y FMO + ILS GS+HD
+
+`fmo_baseline.py` (`run_fmo_baseline.sh`): LP (HiGHS) con el objetivo GS+HD y la cobertura como CVaR inferior (media del
+5% más frío del PTV ≥ 72.2, Romeijn et al. 2006, implica D95 ≥ 72.2); plan entregable en el modelo del solver: filas
+unimodales (regresión L2), ≤ 5 niveles enteros por estación (k-means 1-D), escalado mínimo hasta D95 ≥ 72.2. El ILS GS+HD v2
+parte de ese plan (`--initial-plan`). `fmo_table.py`; tiempos con 4 procesos en paralelo (el LP tarda 50-150 s).
+
+CERR (14 instancias):
+
+| método | no adm. | GS+HD media | mejor/peor que FMO+ILS | p | tiempo (s) |
+|---|---|---|---|---|---|
+| z (irace) | 0/42 | -0.0053 | 0/14 | 1.2e-04 | 2.7 |
+| ILS GS+HD (uniforme) | 0/42 | -0.0756 | 0/14 | 1.2e-04 | 8.8 |
+| FMO continua (no entregable) | 0/14 | -0.1173 | 14/0 | 1.2e-04 | 135.4 |
+| FMO redondeada (entregable) | 0/14 | -0.0741 | 0/14 | 1.2e-04 | 135.6 |
+| FMO + ILS GS+HD | 0/42 | -0.1094 |  |  | 147.8 |
+
+TRT prueba sin TRT004 (40 instancias):
+
+| método | no adm. | GS+HD media | mejor/peor que FMO+ILS | p | tiempo (s) |
+|---|---|---|---|---|---|
+| z (irace) | 0/80 | -0.0585 | 0/40 | 1.8e-12 | 2.4 |
+| ILS GS+HD (uniforme) | 0/120 | -0.0794 | 0/40 | 1.8e-12 | 7.9 |
+| FMO continua (no entregable) | 0/40 | -0.1205 | 25/15 | 7.5e-01 | 63.5 |
+| FMO redondeada (entregable) | 0/40 | -0.0477 | 0/40 | 1.8e-12 | 63.7 |
+| FMO + ILS GS+HD | 0/120 | -0.1229 |  |  | 72.9 |
+
+El ILS desde intensidad uniforme queda lejos de las buenas soluciones: la FMO redondeada es comparable (CERR) o peor (TRT),
+pero FMO + ILS es mejor que todo lo demás (14/14 y 40/40 vs ILS uniforme) y alcanza o supera la FMO continua (que usa la
+restricción conservadora CVaR; el ILS trabaja con el D95 exacto). A igual tiempo (~60 s) el ILS uniforme llega a -0.091 en TRT.
+
+Indicadores clínicos FMO + ILS vs z (TRT sin TRT004; `indicators_fmo_*.csv`, `dvh_fmo_*.png`): recto Dmean 25.7 vs 41.2,
+V70 11.0 vs 16.9, V75 5.1 vs 7.0 (todas 39-40/40); vejiga Dmean 30.5 vs 37.8. Pero el PTV tiene puntos calientes:
+V107% 17.0 vs 0.02 (0/37), D2 83.5 vs 79.0, HI 0.18 vs 0.11, y vejiga V80 5.4 vs 0.2 (dentro de RTOG < 15%). En CERR no
+aparece (V107 = 0, HI 0.08 vs 0.07). El GS solo controla el PTV con el Dmax (peso 0.25, lineal): con un optimizador fuerte
+el objetivo cambia homogeneidad del PTV por dosis en órganos. Falta un criterio de puntos calientes del PTV
+(p. ej. D2 ≤ 107% = 81.3 Gy, ICRU 83).
