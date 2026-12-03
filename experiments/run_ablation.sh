@@ -11,6 +11,7 @@ for set in cerr:experiments/cerr14.txt trt:experiments/trt_test50.txt; do
   n=${set%%:*}; f=${set#*:}
   run(){ python3 experiments/campaign.py run abl_${1}_$n $f 1-3 -j 4 --fm -- "${@:2}"; }
   run full    $FULL $HD                                                                      # GS+HD
+  run full2   $FULL $HD                                                                      # GS+HD, climb only before the first admissible plan
   run noat    $FULL $NOAT                                                                    # - '@' (high-dose term always counted)
   run noswap  $C --targeted --neighborhoods=aperture,intensity --pr-neigh=0.2268,1.0 --climb-after=0.5 $HD   # - swap
   run norescue $C --targeted --swap-candidates=11 --neighborhoods=aperture,intensity,swap --pr-neigh=0.2268,1.0,1.0 $HD  # - rescue

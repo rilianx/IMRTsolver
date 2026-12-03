@@ -83,8 +83,10 @@ double ILS::FILocalSearch (Plan& current_plan, int max_evaluations,
     NeighborhoodType current_neighborhood = ls_neighborhoods[id_neigh];
     double pr = pr_neigh[id_neigh];
     // climb: while the plan is not admissible, the level moves are explored first
-    bool climbing = climb_levels && target_gs && !level_tried
-                    && used_evaluations >= climb_after*max_evaluations && !target_admissible();
+    // (only until the first admissible plan: afterwards the perturbed plans may be briefly non admissible)
+    if (climb_levels && target_gs && !ever_admissible && target_admissible()) ever_admissible = true;
+    bool climbing = climb_levels && target_gs && !ever_admissible && !level_tried
+                    && used_evaluations >= climb_after*max_evaluations;
     if (climbing) { current_neighborhood = intensity; pr = 1.0; }
     vector <NeighborMove> neighborhood = getNeighborhood(current_plan, current_neighborhood);
 

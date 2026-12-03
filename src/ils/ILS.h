@@ -90,6 +90,7 @@ public:
   // while the plan is not admissible, explore first the level moves (needs --targeted)
   bool climb_levels=false;
   double climb_after=0.0; // ... only after this fraction of the budget
+  bool ever_admissible=false; // an admissible plan was already reached (the climb is no longer needed)
   long rescues=0;
 
   // best value found for each evaluator
