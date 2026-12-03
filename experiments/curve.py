@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Quality-time curve from the convergence files of campaigns.
 
-  python3 experiments/curve.py <campaign> [<campaign> ...] [--col N] [--csv out.csv]
+  python3 experiments/curve.py <campaign> [<campaign> ...] [--col N] [--csv out.csv] [--exclude INSTANCE_PREFIX]
 
 For each run, best OF value (column N of the convergence file: 7 = gs_oar with two GS evaluators,
 3 = F with one GS evaluator) reached up to time t (CPU seconds of the search, column 1)
@@ -12,6 +12,7 @@ import os, sys, glob, statistics as st
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 TIMES = [0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60]
 COL = 7
+EXCLUDE = None  # instance prefix left out (e.g. TRT004)
 ADMISSIBLE_ONLY = True
 EVALS = [2500, 5000, 10000, 15000, 20000, 30000, 40000, 50000, 75000, 100000, 150000]
 
@@ -19,6 +20,7 @@ def runs(name):
     out = {}
     for f in glob.glob(os.path.join(RES, name, "*.conv")):
         inst = os.path.basename(f).rsplit("-s", 1)[0]
+        if EXCLUDE and inst.startswith(EXCLUDE): continue
         pts = []
         lines = open(f).read().strip().split("\n")
         for l in lines[:-1]:  # the last line is the re-evaluated best plan
@@ -53,6 +55,8 @@ if __name__ == "__main__":
     if "--col" in args:
         COL = int(args[args.index("--col")+1]); ADMISSIBLE_ONLY = (COL == 7)
         args = [a for k,a in enumerate(args) if a != "--col" and (k==0 or args[k-1] != "--col")]
+    if "--exclude" in args:
+        EXCLUDE = args[args.index("--exclude")+1]; args = [a for a in args if a not in ("--exclude", EXCLUDE)]
     if "--csv" in args: csv = args[args.index("--csv")+1]; args = [a for a in args if a not in ("--csv", csv)]
     if "--png" in args: png = args[args.index("--png")+1]; args = [a for a in args if a not in ("--png", png)]
     T = {n: curve(n, 1, TIMES) for n in args}
