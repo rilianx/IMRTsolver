@@ -534,3 +534,16 @@ con 200k/n evaluaciones cada uno; se queda con el mejor. 2 semillas, 200k evalua
   −0.56 (54-188-212-324-356, 0-44-154-188-308).
 - La fase final no ayuda (6/12 vs sin ella). En CORT p2 y p2f son idénticos por un bug ya corregido (la primera búsqueda
   local usaba todo el presupuesto); en TRT/CERR la primera búsqueda local termina antes, así que esos resultados valen.
+
+### Corrida nueva en los ángulos de BAO (`run_bao_rerun.sh`)
+
+ILS desde intensidad uniforme en los ángulos finales de BAO (p2), mismo esquema y presupuesto que fixed (200k):
+
+| | fixed | BAO | corrida nueva | nueva mejor que BAO | nueva mejor que fixed |
+|---|---|---|---|---|---|
+| CERR + TRT (12) | -0.115 | -0.176 | -0.180 | 7/12 (p = 0.23) | 12/12 |
+| + CORT (14) | -0.149 | -0.227 | -0.235 | 9/14 (p = 0.07) | 14/14 |
+
+Los ángulos son buenos por sí mismos: desde cero, en ellos se llega a lo mismo que BAO (algo mejor en promedio, porque
+todo el presupuesto va a las intensidades; con 50k ya está cerca). No hay un efecto fuerte del camino de búsqueda, salvo
+TRT001 s1 (BAO −0.109, nueva −0.086). Esquema natural: BAO para elegir ángulos + optimización completa de intensidades.
