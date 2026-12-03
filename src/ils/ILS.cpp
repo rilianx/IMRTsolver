@@ -37,6 +37,21 @@ double ILS::iteratedLocalSearch (Plan& current_plan, int max_evaluations,
     double eval = FILocalSearch(current_plan, max_evaluations, ls_neighborhoods, pr_neigh,
                                 min_delta_eval, switch_patience, output_stream, used_evaluations,
                                 time_begin, verbose);
+
+    // rescue: the local search got stuck in a non admissible plan -> continue with the objective
+    // function (which only pushes the tumor coverage while the plan is not admissible)
+    if (rescue && target_gs && SF_evaluator != OF_evaluator && !target_admissible()
+        && !(max_evaluations!=0 && used_evaluations>=max_evaluations)) {
+      Evaluator* sf = SF_evaluator;
+      SF_evaluator = OF_evaluator;
+      FILocalSearch(current_plan, max_evaluations, ls_neighborhoods, pr_neigh,
+                    min_delta_eval, switch_patience, output_stream, used_evaluations,
+                    time_begin, verbose);
+      SF_evaluator = sf;
+      eval = SF_evaluator->eval(current_plan);
+      rescues++;
+    }
+
     if (eval < best_eval) {
       best_eval = eval;
       best_plan = current_plan;

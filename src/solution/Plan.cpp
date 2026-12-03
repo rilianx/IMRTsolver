@@ -10,11 +10,11 @@
 
 namespace imrt {
 
-Plan::Plan(const Collimator& collimator, const list<int>& angles, int max_apertures, int max_intensity) {
+Plan::Plan(const Collimator& collimator, const list<int>& angles, int max_apertures, int max_intensity, int initial_intensity) {
   cout << "##Initilizing plan."<< endl;
   cout << "Stations:" << angles.size() << endl;
   for (int angle : angles)
-    stations.push_back(new Station(collimator, angle, max_apertures, max_intensity));
+    stations.push_back(new Station(collimator, angle, max_apertures, max_intensity, initial_intensity));
 }
 
 Plan::Plan(const Plan &p) { copy_stations(p); }

@@ -10,7 +10,7 @@
 
 namespace imrt {
 
-Station::Station(const Collimator& collimator, int angle, int max_apertures, int max_intensity) :
+Station::Station(const Collimator& collimator, int angle, int max_apertures, int max_intensity, int initial_intensity) :
   I(collimator.getXdim(), collimator.getYdim()), collimator(&collimator), angle(angle),
   max_apertures(max_apertures), max_intensity(max_intensity) {
 
@@ -30,7 +30,7 @@ Station::Station(const Collimator& collimator, int angle, int max_apertures, int
       }
       if (in_range) {
         I(i,j)=0;
-        change_intensity(i, j, max_apertures);
+        change_intensity(i, j, (initial_intensity>0)? initial_intensity : max_apertures);
       } else
         I(i,j)=-1;
     }

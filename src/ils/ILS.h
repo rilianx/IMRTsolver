@@ -83,6 +83,10 @@ public:
   // targeted neighborhoods for the quadratic penalty F (Zmin, Zmax, w of the evaluator)
   void set_targeted_F(Evaluator* f, int every=20){ target_f=f; grad_every=every; }
 
+  // if a local search ends in a non admissible plan, continue with the objective function (needs --targeted)
+  bool rescue=false;
+  long rescues=0;
+
   // best value found for each evaluator
   vector<double> best_evals;
   // plan with the best OF value

@@ -30,8 +30,9 @@ namespace imrt {
  */
 class Station {
 public:
-  // Initially all the apertures are open with intensity 1 (I = max_apertures in the active area)
-  Station(const Collimator& collimator, int angle, int max_apertures, int max_intensity=28);
+  // Initially the active area has a uniform intensity: initial_intensity (default: max_apertures,
+  // i.e. all the apertures open with intensity 1)
+  Station(const Collimator& collimator, int angle, int max_apertures, int max_intensity=28, int initial_intensity=-1);
 
   int getAngle() const { return angle; }
   int getNbApertures() const { return max_apertures; }

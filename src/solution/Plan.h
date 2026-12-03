@@ -16,7 +16,7 @@ namespace imrt {
 /* An IMRT plan: a list of stations, one for each angle of the beam angle configuration */
 class Plan {
 public:
-  Plan(const Collimator& collimator, const list<int>& angles, int max_apertures, int max_intensity);
+  Plan(const Collimator& collimator, const list<int>& angles, int max_apertures, int max_intensity, int initial_intensity=-1);
   Plan(const Plan &p);
   Plan& operator=(const Plan& p);
   ~Plan();

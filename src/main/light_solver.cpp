@@ -162,6 +162,9 @@ int main(int argc, char** argv){
   args::ValueFlag<int> _maxeval (budget, "int", "Number of evaluations (" + to_string(maxeval)+ ")", {"maxeval"});
 
   args::Group isetup (parser, "Initial collimator setup:");
+  args::ValueFlag<string> _initial_intensity (isetup, "int|auto",
+    "Uniform initial intensity of the beamlets (default: max-apertures). auto: the smallest one satisfying the "
+    "tumor minimums of the objective function (GS), computed from the linearity of the dose", {"initial-intensity"});
   args::ValueFlag<int> _max_intensity (isetup, "int",
     "Maximum intensity of a beamlet (" + to_string(max_intensity)+")", {"max-intensity"});
   args::ValueFlag<int> _max_apertures (isetup, "int",
@@ -199,6 +202,9 @@ int main(int argc, char** argv){
     "Swap neighborhood: candidates to decrease/increase per station (6)", {"swap-candidates"});
   args::ValueFlag<int> _grad_every (objfunct, "int",
     "Targeted neighborhoods with F: accepted moves between gradient recomputations (20)", {"grad-every"});
+  args::Flag _rescue (objfunct, "bool",
+    "If a local search ends in a non admissible plan, continue it with the objective function (needs --targeted)",
+    {"rescue"});
   args::ValueFlag<string> _w (objfunct, "string", "Weights of the organs in F (1,1,5)", {"w"});
   args::ValueFlag<string> _zmin (objfunct, "string", "Minimum doses of the organs in F (0,0,76)", {"zmin"});
   args::ValueFlag<string> _zmax (objfunct, "string", "Maximum doses of the organs in F (65,65,76)", {"zmax"});
@@ -319,7 +325,21 @@ int main(int argc, char** argv){
   std::clock_t begin_time = clock();
   int used_evaluations=0;
 
-  Plan P (collimator, bac, max_apertures, max_intensity);
+  int initial_intensity = -1;
+  if(_initial_intensity){
+    if(_initial_intensity.Get() == "auto"){
+      EvaluatorGS* gs = dynamic_cast<EvaluatorGS*>(evaluators[of_eval]);
+      if(!gs){ cerr << "--initial-intensity=auto needs a GS objective function" << endl; return 1; }
+      Plan P0 (collimator, bac, max_apertures, max_intensity);
+      gs->eval(P0);
+      double ratio = 0.0;  // the doses scale linearly with the uniform intensity
+      for(auto& sc : gs->scores)
+        if(sc.min_value > 0) ratio = max(ratio, sc.min_value/sc.value);
+      initial_intensity = min(max_intensity, (int) ceil(max_apertures*ratio - 1e-9));
+    }else initial_intensity = stoi(_initial_intensity.Get());
+    cout << "##   Initial intensity: " << initial_intensity << endl;
+  }
+  Plan P (collimator, bac, max_apertures, max_intensity, initial_intensity);
 
   Evaluator* sf = NULL;
   if(_sf_mix && _sf_mix.Get()!=0.0)
@@ -333,6 +353,10 @@ int main(int argc, char** argv){
     else if(dynamic_cast<EvaluatorF*>(evaluators[sf_eval]))
       ils.set_targeted_F(evaluators[sf_eval], (_grad_every)? _grad_every.Get() : 20);
     else { cerr << "--targeted needs a GS or F evaluator as search function" << endl; return 1; }
+  }
+  if(_rescue){
+    if(!_targeted){ cerr << "--rescue needs --targeted" << endl; return 1; }
+    ils.rescue = true;
   }
   for(auto n:neighborhoods)
     if(n == NeighborhoodType::swap && !_targeted){ cerr << "the swap neighborhood needs --targeted" << endl; return 1; }
@@ -367,6 +391,7 @@ int main(int argc, char** argv){
   }
 
   double best_of = (ils.best_plan_of)? ils.best_evals[of_eval] : evaluators[of_eval]->get_evaluation();
+  if(ils.rescues) cout << "## Rescues: " << ils.rescues << endl;
   cout << "## Best solution found: " << best_of << endl;
 
   for(auto ev:evaluators) delete ev;

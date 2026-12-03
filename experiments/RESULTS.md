@@ -123,3 +123,35 @@ luego entre instancias; "-" mientras alguna corrida no es admisible):
 
 Base vs swap (6 candidatos) a igual tiempo: mejor en 14/14 instancias a 5, 10 y 30 s (Wilcoxon p = 1.2e-4 en cada
 caso). El swap alcanza a los 7.5 s la calidad que la base logra a los 30 s.
+
+## Ajuste con irace y prueba: GS contra z(x) como función de búsqueda
+
+Ajuste (`experiments/irace/`): mismo presupuesto (1500 corridas, firstTest 20) en las 20 instancias TRT de entrenamiento,
+minimizando gs_oar del mejor plan, 10 000 evaluaciones por corrida.
+- z (F): mejor configuración w_PTV = 8.09, Zmax vejiga/recto = 65.7/62.7, Zmin/Zmax PTV = 76.9/77.4, ε = 1e-5, pr = 0.28,
+  perturbación 3 (gs_oar medio en entrenamiento 0.133: quedan planes no admisibles). La élite alternativa (w_PTV 9.1,
+  Zmax órganos ~54, PTV 78.7/81.5) es equivalente: el paisaje es plano.
+- GS (GS2 + `--targeted` + `swap`): ε = 1e-5, pr = 0.23, perturbación 4, 11 candidatos (casi igual a la configuración
+  elegida a mano: -0.0855 frente a -0.0847 en las mismas 27 instancias).
+
+Prueba (`experiments/run_test_tuned.sh`; instancias no usadas en el ajuste):
+
+| conjunto | guía | gs_oar (media / mediana) | mejores/peores | no admisibles | Dmean vejiga / recto (admisibles) | D95 / Dmax (admisibles) |
+|---|---|---|---|---|---|---|
+| CERR (14 × 10 semillas) | z | -0.0144 / -0.0143 | | 0/140 | 44.67 / 51.87 | 73.70 / 79.44 |
+| | GS | -0.0526 / -0.0785 | 14/0 (p = 1.2e-4) | 3/140 | 32.49 / 39.21 | 72.21 / 78.80 |
+| TRT prueba (50 × 5 semillas) | z | 0.1657 / 0.1658 | | 52/250 (TRT004 50, TRT001 2) | 37.63 / 41.13 | 72.93 / 80.59 |
+| | GS | -0.0745 / -0.0836 | 50/0 (p = 1.8e-15) | 2/250 | 29.93 / 35.63 | 72.21 / 82.03 |
+
+### Planes no admisibles con GS (5/390)
+
+El plan inicial (intensidad uniforme 5) tiene D95 ≈ 32 Gy; el D95 sube ~1 Gy cada ~400 evaluaciones con movimientos de
+beamlet hasta que un movimiento de nivel lo lleva a 72.2. Algunas semillas no llegan antes del fin del presupuesto
+(p. ej. equidist00-s4: D95 = 53.9 a las 10 000 evaluaciones). Alternativas probadas (banco TRT, contra -0.0850):
+- `gs_oar` como función de búsqueda (solo cambia la fase no admisible): arregla los 3 fallos de CERR, pero -0.0789
+  en el banco (0/20, p = 2e-6).
+- `--rescue` (si una búsqueda local termina no admisible, continúa con gs_oar): arregla 1 de los 3 fallos (el que se
+  estanca cerca del umbral), sin cambiar las corridas que no fallan.
+- `--initial-intensity` uniforme 8, 10 o `auto` (la menor que cumple D95 ≥ 72.2 por linealidad de la dosis): -0.0817,
+  -0.0569 (1 no admisible), -0.0819 en el banco (2/18, 7/13, 4/16): partir de un nivel alto deja una estructura de
+  aperturas peor.
