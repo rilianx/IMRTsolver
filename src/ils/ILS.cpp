@@ -32,6 +32,8 @@ double ILS::iteratedLocalSearch (Plan& current_plan, int max_evaluations,
                                  bool verbose) {
   double best_eval = SF_evaluator->get_evaluation();
   Plan best_plan(current_plan);
+  int iter = 0;
+  if (trace && trace->is_open()) *trace << "iter;evals;time;ls_eval;best_before;ls_OF;improved" << endl;
 
   while (true) {
     double eval = FILocalSearch(current_plan, max_evaluations, ls_neighborhoods, pr_neigh,
@@ -52,6 +54,10 @@ double ILS::iteratedLocalSearch (Plan& current_plan, int max_evaluations,
       rescues++;
     }
 
+    if (trace && trace->is_open())
+      *trace << iter << ";" << used_evaluations << ";" << double(clock() - time_begin) / CLOCKS_PER_SEC << ";"
+             << eval << ";" << best_eval << ";" << OF_evaluator->get_evaluation() << ";" << (eval < best_eval) << endl;
+    iter++;
     if (eval < best_eval) {
       best_eval = eval;
       best_plan = current_plan;

@@ -229,6 +229,8 @@ int main(int argc, char** argv){
   args::ValueFlag<string> _initial_plan (io_opt, "string",
     "File with the initial intensities: one line per station (in the order of the angles) with the integer intensity "
     "of each beamlet of the angle, in beamlet order (e.g. a rounded fluence map optimization solution)", {"initial-plan"});
+  args::ValueFlag<string> _ils_trace (io_opt, "string",
+    "File to output one line per ILS iteration (local search result after each perturbation)", {"ils-trace"});
   args::Flag _verbose (io_opt, "bool", "Verbose", {"verbose"});
   args::Flag _build_cache (io_opt, "bool",
     "Only read the instance (creating the binary cache of its deposition files) and exit", {"build-cache"});
@@ -395,6 +397,8 @@ int main(int argc, char** argv){
   for(auto n:neighborhoods)
     if(n == NeighborhoodType::swap && !_targeted){ cerr << "the swap neighborhood needs --targeted" << endl; return 1; }
   if(_swap_cand) ils.set_swap_candidates(_swap_cand.Get());
+  ofstream trace_stream;
+  if(_ils_trace){ trace_stream.open(_ils_trace.Get()); ils.trace = &trace_stream; }
   ils.iteratedLocalSearch(P, maxeval, neighborhoods, pr_neigh, perturbation_size,
                           min_delta_eval, switch_patience, output_stream, used_evaluations,
                           begin_time, _verbose);
