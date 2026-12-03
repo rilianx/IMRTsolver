@@ -2,7 +2,7 @@
 """Ablation table: the GS+HD objective recomputed from the dose files (.fm) of each campaign, so variants with
 other evaluators are comparable.
 
-  python3 experiments/ablation_table.py <reference campaign>[=label] <campaign>[=label] ... [--exclude PREFIX]
+  python3 experiments/ablation_table.py <reference campaign>[=label] <campaign>[=label] ... [--exclude PREFIX] [--scores gs_oar_file (default GS+HD)]
 
 Per campaign: non admissible runs, mean over instances of the seed mean of GS+HD (admissible runs; non admissible
 runs count with their penalized value), instances better/worse than the reference, Wilcoxon p, mean time (s).
@@ -12,12 +12,13 @@ import numpy as np
 from scipy.stats import wilcoxon
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 
+SCORES = os.path.join(os.path.dirname(RES), "..", "eval_functions/hd/gs_oar_rDhighA15_0.5.txt")
+
 def gs_hd(fm):
-    B, R, P = fm
-    p = np.sort(P); d95 = p[int((len(p) - 1) * 0.05)]
-    if d95 < 72.2: return 1.0 + 0.5 * (72.2 / d95 - 1), False
-    r = np.sort(R); dhigh = r[int((len(r) - 1) * 0.85):].mean()
-    return 0.25 * (p[-1] / 81.32 - 1) + 0.125 * (B.mean() / 50 - 1) + 0.125 * (R.mean() / 50 - 1) + 0.5 * (dhigh / 75 - 1), True
+    import gscore as G
+    _, sc = G.load_scores(SCORES)
+    v, adm, _ = G.gs_relu(sc, fm)
+    return v, adm
 
 def load(name, excl):
     out = {}
@@ -30,7 +31,9 @@ def load(name, excl):
         out.setdefault(inst, []).append((v, adm, t))
     return out
 
+sys.path.insert(0, os.path.dirname(RES))
 args = sys.argv[1:]; excl = None
+if "--scores" in args: SCORES = args[args.index("--scores") + 1]; args = [a for a in args if a not in ("--scores", SCORES)]
 if "--exclude" in args: excl = args[args.index("--exclude") + 1]; args = [a for a in args if a not in ("--exclude", excl)]
 camps = [(a.split("=", 1) + [a])[:2] for a in args]
 data = {n: load(n, excl) for n, _ in camps}

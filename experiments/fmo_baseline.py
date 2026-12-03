@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Convex baseline: fluence map optimization (FMO) of the GS+HD criteria + conversion to a deliverable plan.
 
-  python3 experiments/fmo_baseline.py <instances.txt> <out_dir> [-j N] [--time-limit S]
+  python3 experiments/fmo_baseline.py <instances.txt> <out_dir> [-j N] [--time-limit S] [--scores gs_oar_file]
 
-1. FMO (LP, HiGHS): continuous fluences 0 <= x <= 28, objective = GS+HD of an admissible plan
-     0.25 (Dmax_PTV/81.32 - 1) + 0.125 (Dmean_bladder/50 - 1) + 0.125 (Dmean_rectum/50 - 1) + 0.5 (Dhigh15_rectum/75 - 1)
-   with the tumor coverage as the classical convex restriction of Romeijn et al. (2006): the mean dose of the 5%
+1. FMO (LP, HiGHS): continuous fluences 0 <= x <= 28, objective = the GS (score file, default GS+HD) of an
+   admissible plan, with the tumor coverage as the classical convex restriction of Romeijn et al. (2006): the mean dose of the 5%
    coldest PTV voxels (lower CVaR) >= 72.2 Gy, which implies D95 >= 72.2 Gy.
 2. Deliverable plan with the intensity-based model of the solver: per station, each row (leaf pair) made unimodal
    (L2 unimodal regression, so every intensity level is a contiguous segment of the row) and the intensities
@@ -18,44 +17,62 @@ import numpy as np
 from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lower_bound as LB
+import gscore as G
 from campaign import coord_file
 import highspy
 
 ROOT = LB.ROOT
 LEVELS, MAXI, DMIN = 5, 28, 72.2
 
-def gs_hd(B, R, P, x):
-    dP = np.sort(P @ x); dR = np.sort(R @ x); dB = B @ x
-    d95 = dP[int((len(dP) - 1) * 0.05)]
-    dhigh = dR[int((len(dR) - 1) * 0.85):].mean()
-    v = 0.25 * (dP[-1] / 81.32 - 1) + 0.125 * (dB.mean() / 50 - 1) + 0.125 * (dR.mean() / 50 - 1) + 0.5 * (dhigh / 75 - 1)
-    if d95 < DMIN - 1e-9: v = 1.0 + 0.5 * (DMIN / d95 - 1)
-    return dict(gs_hd=v, D95=d95, Dmax=dP[-1], Bmean=dB.mean(), Rmean=dR.mean(), Dhigh=dhigh,
-                RV75=100 * np.mean(dR >= 75), RV70=100 * np.mean(dR >= 70))
+def evaluate(scores, mats, x):
+    doses = [M @ x for M in mats]
+    v, adm, vals = G.gs_relu(scores, doses)
+    return dict(gs=v, adm=bool(adm), **{f"{sc['type']}{sc['x']:g}_o{sc['organ']}": val for sc, val in zip(scores, vals)},
+                RV75=100 * float(np.mean(doses[1] >= 75)), PV107=100 * float(np.mean(doses[2] >= 81.32)))
 
-def solve_fmo(B, R, P, time_limit):
+def solve_fmo(scores, mats, time_limit):
+    """LP: sum over organ criteria of w (v/max - 1) for an admissible plan; tumor criteria as convex restrictions.
+    Dmean: linear; D 00: max (epigraph); Dhigh x and D x (organ, x > 0, conservatively as Dhigh x): upper CVaR;
+    tumor D x >= min (conservatively) and Dlow x >= min: lower CVaR of the (100-x)% coldest voxels."""
     import scipy.sparse as sp
-    nb = P.shape[1]; nB, nR, nP = B.shape[0], R.shape[0], P.shape[0]
-    kc = int((nP - 1) * 0.05) + 1                       # coldest voxels (D95 is the largest of them)
-    iR = int((nR - 1) * 0.85); kh = nR - iR               # hottest rectum voxels (Dhigh15)
-    inf = highspy.kHighsInf
-    # variables: x (nb), zmax, eta, s (nR), zeta, u (nP)
-    nvar = nb + 3 + nR + nP
-    iz, ie, js, izeta, ju = nb, nb + 1, nb + 2, nb + 2 + nR, nb + 3 + nR
-    c = np.zeros(nvar); lo = np.zeros(nvar); up = np.full(nvar, inf); up[:nb] = MAXI
-    c[:nb] = 0.125 / 50 * np.asarray(B.mean(axis=0)).ravel() + 0.125 / 50 * np.asarray(R.mean(axis=0)).ravel()
-    c[iz] = 0.25 / 81.32; c[ie] = 0.5 / 75; c[js:js + nR] = 0.5 / 75 / kh
-    lo[ie] = -inf; lo[izeta] = -inf
-    def ext(M): return sp.hstack([M, sp.csr_matrix((M.shape[0], nvar - nb))]).tocsr()
-    def unit(n, col, v=1.0): return sp.csr_matrix((np.full(n, v), (np.arange(n), np.full(n, col))), shape=(n, nvar))
-    def diag(n, j0, v): return sp.csr_matrix((np.full(n, v), (np.arange(n), j0 + np.arange(n))), shape=(n, nvar))
-    blocks = [ext(P) - unit(nP, iz),                       # P x - zmax <= 0
-              ext(R) - unit(nR, ie) + diag(nR, js, -1.0),  # R x - eta - s <= 0
-              ext(P) + diag(nP, ju, 1.0) - unit(nP, izeta)]  # u >= zeta - P x
-    rl = [-inf] * (nP + nR) + [0.0] * nP; ru = [0.0] * (nP + nR) + [inf] * nP
-    row = np.zeros(nvar); row[izeta] = 1.0; row[ju:] = -1.0 / kc   # zeta - mean of the kc largest (zeta - d)+ >= 72.2
-    blocks.append(sp.csr_matrix(row)); rl.append(DMIN); ru.append(inf)
+    nb = mats[0].shape[1]; inf = highspy.kHighsInf
+    cols_c, cols_lo = [], []          # extra variables: cost and lower bound
+    blocks, rl, ru = [], [], []
+    obj_x = np.zeros(nb); const = 0.0
+    extra = []                        # (n_extra) bookkeeping
+    def newvars(n, cost=0.0, lo=0.0):
+        j = nb + len(cols_c); cols_c.extend([cost] * n); cols_lo.extend([lo] * n); return j
+    pending = []                      # rows as (A_x (sparse n x nb), {col: coef array or scalar}, lo, up)
+    for sc in scores:
+        M = mats[sc["organ"]]; n = M.shape[0]
+        if sc["max"] > 0:
+            a = sc["w"] / sc["max"]; const -= sc["w"]
+            if sc["type"] == "Dmean":
+                obj_x += a * np.asarray(M.mean(axis=0)).ravel()
+            elif sc["type"] == "D" and sc["x"] == 0:
+                z = newvars(1, a); pending.append((M, [(z, -1.0, None)], -inf, 0.0))
+            elif sc["type"] in ("Dhigh", "D"):
+                k = n - int((n - 1) * (1 - sc["x"] / 100.0))
+                eta = newvars(1, a, -inf); sv = newvars(n, a / k)
+                pending.append((M, [(eta, -1.0, None), (sv, -1.0, n)], -inf, 0.0))   # M x - eta - s <= 0
+            else: raise ValueError(sc)
+        else:
+            if sc["type"] not in ("D", "Dlow"): raise ValueError(sc)
+            k = int((n - 1) * (1 - sc["x"] / 100.0)) + 1
+            zeta = newvars(1, 0.0, -inf); u = newvars(n)
+            pending.append((M, [(u, 1.0, n), (zeta, -1.0, None)], 0.0, inf))         # u >= zeta - M x
+            pending.append((None, [(zeta, 1.0, None), (u, -1.0 / k, n)], sc["min"], inf))  # zeta - mean(u) >= min
+    nvar = nb + len(cols_c)
+    for M, terms, lo_, up_ in pending:
+        nrow = M.shape[0] if M is not None else 1
+        A = sp.hstack([M, sp.csr_matrix((nrow, nvar - nb))]).tocsr() if M is not None else sp.csr_matrix((1, nvar))
+        for j, coef, cnt in terms:
+            if cnt is None: A = A + sp.csr_matrix((np.full(nrow, coef), (np.arange(nrow), np.full(nrow, j))), shape=(nrow, nvar))
+            elif nrow == cnt: A = A + sp.csr_matrix((np.full(cnt, coef), (np.arange(cnt), j + np.arange(cnt))), shape=(nrow, nvar))
+            else: A = A + sp.csr_matrix((np.full(cnt, coef), (np.zeros(cnt, int), j + np.arange(cnt))), shape=(1, nvar))
+        blocks.append(A); rl += [lo_] * nrow; ru += [up_] * nrow
     A = sp.vstack(blocks).tocsc()
+    c = np.concatenate([obj_x, cols_c]); lo = np.concatenate([np.zeros(nb), cols_lo]); up = np.concatenate([np.full(nb, MAXI), np.full(nvar - nb, inf)])
     h = highspy.Highs(); h.setOptionValue("output_flag", False); h.setOptionValue("time_limit", time_limit)
     lp = highspy.HighsLp(); lp.num_col_, lp.num_row_ = nvar, A.shape[0]
     lp.col_cost_, lp.col_lower_, lp.col_upper_ = c, lo, up
@@ -124,22 +141,24 @@ def deliverable(x, rows_per_station, offsets, scale):
     return y
 
 def one(args):
-    inst, out_dir, time_limit = args
+    inst, out_dir, time_limit, score_file = args
     name = os.path.basename(inst)[:-4]
-    B, R, P = LB.load(inst)
-    t0 = time.time(); x, status = solve_fmo(B, R, P, time_limit); t_fmo = time.time() - t0
+    mats = LB.load(inst); P = mats[2]
+    _, scores = G.load_scores(score_file)
+    ev = lambda y: evaluate(scores, mats, y)
+    t0 = time.time(); x, status = solve_fmo(scores, mats, time_limit); t_fmo = time.time() - t0
     angles, rows = station_rows(inst)
     offsets = np.cumsum([0] + [sum(len(r) for r in rs) for rs in rows])[:-1]
     assert offsets[-1] + sum(len(r) for r in rows[-1]) == P.shape[1]
     t1 = time.time()
     lo, hi = 1.0, 1.0
     y = deliverable(x, rows, offsets, hi)
-    while gs_hd(B, R, P, y)["gs_hd"] >= 0.5 and hi < 3.0:
+    while ev(y)["gs"] >= 0.5 and hi < 3.0:
         lo, hi = hi, hi * 1.05; y = deliverable(x, rows, offsets, hi)
     if lo < hi:
         for _ in range(8):
             mid = (lo + hi) / 2; ym = deliverable(x, rows, offsets, mid)
-            if gs_hd(B, R, P, ym)["gs_hd"] < 0.5: hi, y = mid, ym
+            if ev(ym)["gs"] < 0.5: hi, y = mid, ym
             else: lo = mid
     t_round = time.time() - t1
     with open(os.path.join(out_dir, name + ".plan"), "w") as f:
@@ -147,18 +166,20 @@ def one(args):
             n = sum(len(r) for r in rows[st]); o = offsets[st]
             f.write(" ".join(str(int(v)) for v in y[o:o + n]) + "\n")
     res = dict(instance=name, status=status, t_fmo=t_fmo, t_round=t_round, scale=hi,
-               fmo=gs_hd(B, R, P, x), rounded=gs_hd(B, R, P, y),
+               fmo=ev(x), rounded=ev(y),
                levels=[int(len(np.unique(y[o:o + sum(len(r) for r in rows[s])][y[o:o + sum(len(r) for r in rows[s])] > 0])))
                        for s, o in enumerate(offsets)])
     json.dump(res, open(os.path.join(out_dir, name + ".json"), "w"), indent=1, default=float)
-    print(name, status, f"fmo {res['fmo']['gs_hd']:.4f} rounded {res['rounded']['gs_hd']:.4f} scale {hi:.3f} "
+    print(name, status, f"fmo {res['fmo']['gs']:.4f} rounded {res['rounded']['gs']:.4f} scale {hi:.3f} "
           f"t {t_fmo:.0f}+{t_round:.0f}s", flush=True)
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("instances"); ap.add_argument("out_dir"); ap.add_argument("-j", type=int, default=1)
     ap.add_argument("--time-limit", type=float, default=1800)
+    ap.add_argument("--scores", default=os.path.join(ROOT, "eval_functions/hd/gs_oar_rDhighA15_0.5.txt"),
+                    help="score file of the objective (gs_oar)")
     a = ap.parse_args(); os.makedirs(a.out_dir, exist_ok=True)
     insts = [l.strip() for l in open(a.instances) if l.strip()]
     insts = [i for i in insts if not os.path.exists(os.path.join(a.out_dir, os.path.basename(i)[:-4] + ".json"))]
-    with ProcessPoolExecutor(a.j) as ex: list(ex.map(one, [(i, a.out_dir, a.time_limit) for i in insts]))
+    with ProcessPoolExecutor(a.j) as ex: list(ex.map(one, [(i, a.out_dir, a.time_limit, a.scores) for i in insts]))
