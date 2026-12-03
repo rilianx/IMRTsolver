@@ -27,3 +27,11 @@ for w in 0.125 0.25 0.5; do
     --evals=eval_functions/hd/gs_ils_rDhighA15_${w}.txt,eval_functions/hd/gs_oar_rDhighA15_${w}.txt
 done
 rm -rf output
+python3 experiments/campaign.py run hd_DhighA_1.0_bank $B 1-2 -j 4 --fm -- $GS \
+  --evals=eval_functions/hd/gs_ils_rDhighA15_1.0.txt,eval_functions/hd/gs_oar_rDhighA15_1.0.txt
+# RTOG 0415 high-dose limits (rectum V75<15%, V70<25%; bladder V80<15%), total weight w split in three
+for w in 0.5 1.0; do
+  python3 experiments/campaign.py run hd_rtog_${w}_bank $B 1-2 -j 4 --fm -- $GS \
+    --evals=eval_functions/hd/gs_ils_rtog_${w}.txt,eval_functions/hd/gs_oar_rtog_${w}.txt
+done
+rm -rf output
