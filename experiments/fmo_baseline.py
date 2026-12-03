@@ -28,7 +28,8 @@ def evaluate(scores, mats, x):
     doses = [M @ x for M in mats]
     v, adm, vals = G.gs_relu(scores, doses)
     return dict(gs=v, adm=bool(adm), **{f"{sc['type']}{sc['x']:g}_o{sc['organ']}": val for sc, val in zip(scores, vals)},
-                RV75=100 * float(np.mean(doses[1] >= 75)), PV107=100 * float(np.mean(doses[2] >= 81.32)))
+                **(dict(RV75=100 * float(np.mean(doses[1] >= 75)), PV107=100 * float(np.mean(doses[2] >= 81.32)))
+                   if len(doses) == 3 else {}))
 
 def solve_fmo(scores, mats, time_limit):
     """LP: sum over organ criteria of w (v/max - 1) for an admissible plan; tumor criteria as convex restrictions.

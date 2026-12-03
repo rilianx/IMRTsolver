@@ -12,7 +12,7 @@ m voxels with d >= 72.2) is relaxed:
   milp: y_v binary, d_v >= 72.2 y_v, sum y_v >= m  (exact)
 The deposition matrices are read from the binary caches (X.dat.bin) written by the solver.
 """
-import sys, os, struct, time, argparse
+import sys, os, re, struct, time, argparse
 import numpy as np
 import scipy.sparse as sp
 import highspy
@@ -36,8 +36,14 @@ def read_cache(path):
         return sp.csr_matrix((v, (r, c)), shape=(nv, nb_tot))
 
 def load(instance):
+    """one matrix per organ (0 bladder, 1 rectum, 2 PTV, ...); the files of the same organ (one per group of angles,
+    e.g. the per-angle files of bao_data.py) are joined in the order of the instance, as in the solver"""
+    import scipy.sparse as sp
     lines = [l.strip() for l in open(os.path.join(ROOT, instance)) if l.strip()]
-    return [read_cache(os.path.join(ROOT, l + ".bin")) for l in lines[1:]]  # 0 bladder, 1 rectum, 2 PTV
+    organs = {}
+    for l in lines[1:]:
+        organs.setdefault(re.sub(r"\.dat$", "", re.split(r"[-_]DDM_", l)[-1]), []).append(read_cache(os.path.join(ROOT, l + ".bin")))
+    return [m[0] if len(m) == 1 else sp.hstack(m).tocsr() for m in organs.values()]
 
 def solve(instance, relax="lp", max_int=28.0, time_limit=600.0, x_high=15.0, dmin=72.2):
     B, R, P = load(instance)

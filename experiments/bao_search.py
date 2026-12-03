@@ -129,7 +129,10 @@ class Search:
     def solve(self):
         self.rng = random.Random(self.a.seed)
         angles = sorted(self.a.start)
-        value, plan = self.run(angles, None, self.a.init_eval, self.a.seed)
+        plan0 = None
+        if self.a.init_plan:                                   # e.g. a rounded FMO plan (fmo_baseline.py)
+            plan0 = dict(zip(angles, [np.array(l.split(), dtype=int) for l in open(self.a.init_plan) if l.strip()]))
+        value, plan = self.run(angles, plan0, self.a.init_eval, self.a.seed)
         self.record("init", angles, value)
         best = (angles, value, plan)
         budget = self.a.budget
@@ -172,6 +175,7 @@ if __name__ == "__main__":
     ap.add_argument("--steps", default="5,10"); ap.add_argument("--min-sep", type=int, default=20)
     ap.add_argument("--pert-beams", type=int, default=2); ap.add_argument("--pert-max", type=int, default=30)
     ap.add_argument("--fixed", action="store_true")
+    ap.add_argument("--init-plan", help="initial plan of the first ILS (--initial-plan of the solver; angles of --start, sorted)")
     ap.add_argument("--final", type=float, default=0.0, help="fraction of the budget for the final intensification")
     a = ap.parse_args(argv)
     a.start = [int(x) for x in a.start.split(",")]; a.steps = [int(x) for x in a.steps.split(",")]
