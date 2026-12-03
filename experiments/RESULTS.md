@@ -293,3 +293,20 @@ A igual tiempo GS+HD es mejor en 36/40 instancias a 5 s (p = 1e-9), 39/40 a 10 s
 admisible: mediana 1.3 s (z) y 2.2 s (GS+HD), máximo 2.8 y 4.4 s. z agota sus 50 000 evaluaciones en ~12-20 s y queda
 estancada en su propio óptimo local de F. Parte de la campaña GS+HD corrió con un proceso extra (HiGHS) compitiendo por las 4 CPU,
 así que sus tiempos son algo pesimistas.
+
+## Cota inferior (prototipo, CERR equidist00)
+
+`experiments/lower_bound.py`: relajación continua del modelo (0 ≤ x ≤ 28, sin niveles ni aperturas, todos los vóxeles),
+objetivo GS+HD exacto (Dmax y Dhigh como LP), HiGHS 1.16, 1 hilo, con otros procesos compitiendo por la CPU.
+
+| | GS+HD | tiempo |
+|---|---|---|
+| plan de la heurística (IBO, entregable) | -0.0719 | 8 s |
+| mejor fluencia continua encontrada (LP con el conjunto de vóxeles cubiertos del plan heurístico, D95 exacto) | -0.119 | 55 s |
+| MILP (binaria por vóxel del PTV): mejor solución factible | -0.109 | 15 min (límite) |
+| MILP: cota dual | -0.2457 | 15 min (límite) |
+| cota LP (D95 relajado como Σ min(d, 72.2) ≥ m·72.2) | -0.2490 | 3 min |
+
+La cota LP es válida pero débil: su solución tiene D95 real = 52 Gy (58% del PTV ≥ 72.2). El MILP big-M apenas la mejora en
+15 min (formulación débil, ~15 000 binarias). El óptimo de la fluencia continua está en [-0.246, -0.119]; la distancia entre el
+plan entregable y la mejor fluencia continua conocida (0.047) es una cota superior del costo de la entregabilidad + heurística.
