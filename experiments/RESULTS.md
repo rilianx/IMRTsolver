@@ -324,3 +324,62 @@ v2: el ascenso solo actúa antes del primer plan admisible (`ILS::ever_admissibl
 | sin rescate | 2/42 | -0.0175 (v2 mejor 10/14, p = 0.049) | 0/150 | -0.0906 (14/15, p = 0.71) |
 
 Se re-ejecutan con v2 la ablación, `run_final_fm.sh` (GS+HD) y la curva TRT; las secciones anteriores con GS+HD son de v1.
+
+## Resultados finales con v2 (GS+HD, rescate corregido)
+
+### Ablación (`run_ablation.sh`, `ablation_table.py`; GS+HD recalculado desde la dosis final; 3 semillas, 10 000 evaluaciones)
+
+| variante | CERR no adm. | CERR GS+HD | CERR mejor/peor vs completo | TRT no adm. | TRT GS+HD | TRT mejor/peor | tiempo TRT (s) |
+|---|---|---|---|---|---|---|---|
+| GS+HD completo | 0/42 | -0.0756 | | 0/150 | -0.0904 | | 8.1 |
+| sin `@` | 42/42 | 1.161 | 0/14 | 150/150 | 1.158 | 0/50 | 7.1 |
+| sin swap | 0/42 | -0.0654 | 0/14 | 0/150 | -0.0754 | 0/50 | 5.4 |
+| sin rescate | 2/42 | -0.0175 | 4/10 (p = 0.049) | 0/150 | -0.0906 | 14/15 (p = 0.71) | 7.7 |
+| sin guía por gradiente (ni swap ni rescate) | 2/42 | -0.0018 | 0/14 | 0/150 | -0.0666 | 0/50 | 4.9 |
+| sin dosis alta (GS) | 0/42 | -0.0692 | 0/14 | 0/150 | -0.0801 | 1/49 | 6.4 |
+| z (irace) | 0/42 | -0.0053 | 0/14 | 20/100 | 0.1626 | 1/49 | 2.5 |
+
+A igual tiempo (GS+HD completo cortado en el tiempo de cada corrida de la variante, TRT sin TRT004, v1): mejor que sin swap
+40/40 y que sin guía 39/40.
+
+### Indicadores clínicos v2 (`indicators_hd_*.csv`, `dvh_hd_*.png`)
+
+| | z | GS+HD v2 | GS+HD vs z (mejor/peor, p) |
+|---|---|---|---|
+| TRT* recto Dmean | 41.16 | 38.40 | 40/0, 2e-12 |
+| TRT* vejiga Dmean | 37.80 | 35.12 | 40/0, 2e-12 |
+| TRT* recto V70 | 16.85 | 17.43 | 22/18, 0.39 |
+| TRT* recto V75 | 6.98 | 6.74 | 24/16, 0.47 |
+| TRT* vejiga V80 | 0.18 | 0.18 | 17/11, 0.20 |
+| TRT* PTV V107 | 0.02 | 0.03 | 12/3, 0.06 |
+| TRT* PTV HI | 0.11 | 0.12 | 10/30, 5e-6 |
+| CERR recto Dmean | 51.82 | 39.75 | 14/0, 1e-4 |
+| CERR vejiga Dmean | 44.64 | 32.76 | 14/0, 1e-4 |
+| CERR recto V75 | 13.29 | 7.67 | 14/0, 1e-4 |
+| CERR vejiga V80 | 0.00 | 0.23 | 2/10, 0.006 |
+| CERR PTV HI | 0.07 | 0.10 | 0/14, 1e-4 |
+
+Con v2 desaparecen los costos de v1 en vejiga V80 (0.72 → 0.18) y en puntos calientes del PTV (V107 0.83 → 0.03).
+
+### Curva calidad-tiempo TRT v2 (`curve_trt.png`, `curve_trt.csv`)
+
+| tiempo (s) | z | GS+HD v2 |
+|---|---|---|
+| 8 | -0.0624 | -0.0805 |
+| 10 | -0.0629 | -0.0824 |
+| 30 | -0.0640 | -0.0894 |
+| 60 | -0.0640 | -0.0913 |
+
+A igual tiempo GS+HD mejor en 31/35 instancias a 5 s (todas sus corridas admisibles en 35; p = 3e-7), 37/40 a 10 s, 40/40
+a 30 s. Primer plan admisible: mediana 1.3 s (z) y 2.7 s (GS+HD), máximo 2.8 y 6.0 s.
+Tiempos medidos con 4 corridas en paralelo en 4 CPU; conviene re-medirlos en una corrida final limpia.
+
+### Comparación con el paper rechazado (CERR, `gs_relu` sin dosis alta, recalculado desde la dosis)
+
+| | gs_relu | D95 | Dmax | Dmean vejiga | Dmean recto | V75 recto | tiempo (s) |
+|---|---|---|---|---|---|---|---|
+| paper GS2 (reproducido, 10 semillas) | -0.0710 | 72.21 | 79.62 | 32.60 | 41.08 | | 5.3 |
+| paper z (`mse76`, tabla del paper) | -0.0175 | 72.7 | 78.3 | 44.1 | 52.5 | | |
+| z irace (sin bug) | -0.0148 | 73.75 | 79.39 | 44.64 | 51.82 | 13.3 | 2.7 |
+| GS v2 sin dosis alta | -0.0785 | 72.20 | 78.70 | 32.50 | 39.31 | 13.3 | 6.5 |
+| GS+HD v2 | -0.0774 | 72.20 | 78.51 | 32.76 | 39.75 | 7.7 | 8.8 |
