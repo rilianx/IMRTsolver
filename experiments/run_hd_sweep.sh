@@ -12,3 +12,11 @@ for t in Dhigh D; do for w in 0.125 0.0625 0.25; do
     --evals=eval_functions/hd/gs_ils_r${t}15_${w}.txt,eval_functions/hd/gs_oar_r${t}15_${w}.txt
 done; done
 rm -rf output
+
+# the search function (GS2) stalls below admissibility when the high-dose term opposes the tumor coverage:
+# --rescue continues with the objective function (tumor coverage only while non admissible)
+for w in 0.125 0.0625 0.25; do
+  python3 experiments/campaign.py run hd_Dhigh_${w}_rescue_bank $B 1-2 -j 4 --fm -- $GS --rescue \
+    --evals=eval_functions/hd/gs_ils_rDhigh15_${w}.txt,eval_functions/hd/gs_oar_rDhigh15_${w}.txt
+done
+rm -rf output
