@@ -162,6 +162,7 @@ def one(args):
     angles, rows = station_rows(inst)
     offsets = np.cumsum([0] + [sum(len(r) for r in rs) for rs in rows])[:-1]
     assert offsets[-1] + sum(len(r) for r in rows[-1]) == P.shape[1]
+    np.save(os.path.join(out_dir, name + ".x.npy"), x)    # continuous fluence (for perturbed roundings)
     t1 = time.time()
     lo, hi = 1.0, 1.0
     y = deliverable(x, rows, offsets, hi)
