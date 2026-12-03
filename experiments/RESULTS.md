@@ -155,3 +155,27 @@ beamlet hasta que un movimiento de nivel lo lleva a 72.2. Algunas semillas no ll
 - `--initial-intensity` uniforme 8, 10 o `auto` (la menor que cumple D95 ≥ 72.2 por linealidad de la dosis): -0.0817,
   -0.0569 (1 no admisible), -0.0819 en el banco (2/18, 7/13, 4/16): partir de un nivel alto deja una estructura de
   aperturas peor.
+
+### Acelerar el ascenso a la admisibilidad
+
+Con la configuración ajustada, alcanzar la primera solución admisible toma (mediana) 6537 evaluaciones en CERR y 4364
+en el banco TRT: el D95 sube desde ~32 Gy con movimientos de beamlet (0.56 ms/evaluación) hasta que un movimiento de
+nivel lo lleva a 72.2.
+
+- `--climb-levels`: mientras el plan no es admisible, se explora primero el vecindario de niveles (GS2 sigue decidiendo).
+  Admisible en ~80-90 evaluaciones (mediana 79 en el banco). Calidad igual a igual número de evaluaciones (-0.0841 vs
+  -0.0850, 9/11, p = 0.43) pero peor a igual tiempo (a 5.7 s: 4/20, p = 0.003): el ascenso por niveles cuesta 3.8 ms por
+  evaluación y la fase admisible ~1 ms; el ascenso lento es barato y construye la estructura de niveles.
+- `--climb-after=0.5`: el ascenso por niveles solo si a la mitad del presupuesto el plan no es admisible (rescate).
+- Filtro de admisibilidad de los intercambios perezoso (solo al evaluar cada par): resultados idénticos, menos tiempo.
+- Intercambio como último vecindario (`--neighborhoods=aperture,intensity,swap --pr-neigh=0.2268,1.0,1.0`): banco -0.0849
+  vs -0.0850 (8/12, p = 0.55) en 4.8 s vs 5.7 s.
+
+CERR (14 × 10 semillas; variantes comparadas en el conjunto de prueba porque el banco no tuvo fallos):
+
+| configuración | no admisibles | gs_oar mediana | mejores/peores vs ajustada | p | tiempo (s) |
+|---|---|---|---|---|---|
+| ajustada (swap primero) | 3/140 | -0.0785 | | | 4.9 |
+| + `--climb-after=0.5` | 0/140 | -0.0777 | 4/10 | 0.10 | 6.6 |
+| swap último | 3/140 | -0.0781 | 4/10 | 0.15 | 4.7 |
+| swap último + `--climb-after=0.5` | 0/140 | -0.0770 | 3/11 | 0.011 | 5.1 |

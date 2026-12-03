@@ -78,16 +78,23 @@ double ILS::FILocalSearch (Plan& current_plan, int max_evaluations,
 
   int id_neigh=0;
   int last_improved_neigh=0;
+  bool level_tried=false; // climb: the level neighborhood was already explored without improvement
   while (true) {
     NeighborhoodType current_neighborhood = ls_neighborhoods[id_neigh];
+    double pr = pr_neigh[id_neigh];
+    // climb: while the plan is not admissible, the level moves are explored first
+    bool climbing = climb_levels && target_gs && !level_tried
+                    && used_evaluations >= climb_after*max_evaluations && !target_admissible();
+    if (climbing) { current_neighborhood = intensity; pr = 1.0; }
     vector <NeighborMove> neighborhood = getNeighborhood(current_plan, current_neighborhood);
 
     //the first move improving eval more than min_delta_eval is selected
     bool improvement = false;
     list<pair<int, double>> changes;
     NeighborMove move;
-    for(int n = 0; n<(double)neighborhood.size()*pr_neigh[id_neigh]; n++){
+    for(int n = 0; n<(double)neighborhood.size()*pr; n++){
       move = neighborhood[n];
+      if(move.type==NeighborMove::SWAP && !swap_admissible(move.level)) continue;
       changes = get_changes_in_fm(current_plan,move);
       if(changes.empty()) continue;
 
@@ -101,6 +108,16 @@ double ILS::FILocalSearch (Plan& current_plan, int max_evaluations,
       }
       if (max_evaluations!=0 && used_evaluations>=max_evaluations) break;
     }
+
+    if (climbing) {
+      // climbing step: on improvement apply it (below), otherwise continue with the usual neighborhoods
+      if (!improvement) {
+        level_tried = true;
+        if (max_evaluations!=0 && used_evaluations>=max_evaluations) break;
+        continue;
+      }
+    }
+    if (improvement) level_tried = false;
 
     if (improvement) {
       applyMove(current_plan, move);
@@ -435,45 +452,24 @@ list<pair<int,double> > ILS::apply_swap(Station& s, pair<int,int> ab){
  * tumor voxels) and a cold part c (cold tumor voxels, <= 0):
  *  A candidates (decrease): valid decrease, g > 0, best g/|c| (organ relief per cold loss)
  *  B candidates (increase): valid increase, c < 0, best |c|/g (cold gain per organ cost)
- * A pair is kept if the predicted organ change is < 0 and the plan stays admissible (computed exactly);
- * pairs are sorted by predicted organ change. */
+ * A pair is kept if the predicted organ change is < 0; pairs are sorted by predicted organ change.
+ * The exact admissibility of a pair is checked (swap_admissible) only when it is about to be evaluated. */
 vector<NeighborMove> ILS::getSwapMoves(Plan& P){
   vector<NeighborMove> moves;
   swap_pairs.clear();
   if(!target_gs || !target_admissible()) return moves;
   compute_gradient(P);
 
-  // exact admissibility check of a swap: the dose is linear in the intensities, so the number of tumor
-  // voxels below the minimum after the swap is computed from the columns of A and B
-  const FluenceMap& fm = target_gs->fm_structure;
-  const vector< vector<double> >& FM = fm.getFM();
-  struct TumorCrit { int o; int idx; double min; int below; };
-  vector<TumorCrit> tumor;
+  // tumor criteria for the exact admissibility check of the swaps (swap_admissible)
+  const vector< vector<double> >& FM = target_gs->fm_structure.getFM();
+  swap_tumor.clear();
   for(const Score& sc : target_gs->scores){
     if(sc.t!=Score::D || sc.min_value<=0) continue;
     int n = FM[sc.organ].size(), below=0;
     for(double d : FM[sc.organ]) if(d < sc.min_value) below++;
-    tumor.push_back({sc.organ, (int) ((n-1)*(1.0-sc.x/100.0)), sc.min_value, below});
+    swap_tumor.push_back({sc.organ, (int) ((n-1)*(1.0-sc.x/100.0)), sc.min_value, below});
   }
-  auto stays_admissible = [&](int angle, int a, double dA, int b, double dB){
-    for(auto& t : tumor){
-      const SparseDeposition* dep = fm.getDeposition(angle, t.o);
-      if(!dep) continue;
-      const vector< pair<int,double> >& ca = (*dep)[a];
-      const vector< pair<int,double> >& cb = (*dep)[b];
-      const vector<double>& f = FM[t.o];
-      int below = t.below; size_t i=0, j=0;
-      while(i<ca.size() || j<cb.size()){
-        int k; double delta=0.0;
-        if(j>=cb.size() || (i<ca.size() && ca[i].first < cb[j].first)) { k=ca[i].first; delta=-dA*ca[i].second; i++; }
-        else if(i>=ca.size() || cb[j].first < ca[i].first) { k=cb[j].first; delta=dB*cb[j].second; j++; }
-        else { k=ca[i].first; delta=-dA*ca[i].second+dB*cb[j].second; i++; j++; }
-        below += (f[k]+delta < t.min) - (f[k] < t.min);
-      }
-      if(below > t.idx) return false;
-    }
-    return true;
-  };
+  swap_info.clear();
 
   vector< pair<double,int> > pred;
   int st=0;
@@ -491,13 +487,14 @@ vector<NeighborMove> ILS::getSwapMoves(Plan& P){
     int na = min((int)A.size(), swap_candidates), nb = min((int)B.size(), swap_candidates);
     partial_sort(A.begin(), A.begin()+na, A.end());
     partial_sort(B.begin(), B.begin()+nb, B.end());
+
     for(int ia=0; ia<na; ia++)
       for(int ib=0; ib<nb; ib++){
         int a = get<1>(A[ia]), b = get<1>(B[ib]);
         if(a==b) continue;
         double dorg  = -get<2>(A[ia])*get<3>(A[ia]) + get<2>(B[ib])*get<3>(B[ib]);
         if(dorg >= 0) continue;
-        if(!stays_admissible(s->getAngle(), a, get<2>(A[ia]), b, get<2>(B[ib]))) continue;
+        swap_info.push_back(SwapInfo{s->getAngle(), st, get<2>(A[ia]), get<2>(B[ib])});
         swap_pairs.push_back(make_pair(a,b));
         pred.push_back(make_pair(dorg, moves.size()));
         moves.push_back({NeighborMove::SWAP, st, (int) swap_pairs.size()-1, 0, 0});
@@ -553,6 +550,33 @@ void ILS::compute_gradient_F(Plan& P){
     }
     st++;
   }
+}
+
+
+/* Exact admissibility check of a swap move: the dose is linear in the intensities, so the number of tumor
+ * voxels below the minimum after the swap is computed from the columns of A and B. */
+bool ILS::swap_admissible(int pair_id){
+  const FluenceMap& fm = target_gs->fm_structure;
+  const vector< vector<double> >& FM = fm.getFM();
+  const SwapInfo& si = swap_info[pair_id];
+  int a = swap_pairs[pair_id].first, b = swap_pairs[pair_id].second;
+  for(auto& t : swap_tumor){
+    const SparseDeposition* dep = fm.getDeposition(si.angle, t.o);
+    if(!dep) continue;
+    const vector< pair<int,double> >& ca = (*dep)[a];
+    const vector< pair<int,double> >& cb = (*dep)[b];
+    const vector<double>& f = FM[t.o];
+    int below = t.below; size_t i=0, j=0;
+    while(i<ca.size() || j<cb.size()){
+      int k; double delta=0.0;
+      if(j>=cb.size() || (i<ca.size() && ca[i].first < cb[j].first)) { k=ca[i].first; delta=-si.dA*ca[i].second; i++; }
+      else if(i>=ca.size() || cb[j].first < ca[i].first) { k=cb[j].first; delta=si.dB*cb[j].second; j++; }
+      else { k=ca[i].first; delta=-si.dA*ca[i].second+si.dB*cb[j].second; i++; j++; }
+      below += (f[k]+delta < t.min) - (f[k] < t.min);
+    }
+    if(below > t.idx) return false;
+  }
+  return true;
 }
 
 }

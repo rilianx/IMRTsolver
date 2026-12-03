@@ -202,6 +202,10 @@ int main(int argc, char** argv){
     "Swap neighborhood: candidates to decrease/increase per station (6)", {"swap-candidates"});
   args::ValueFlag<int> _grad_every (objfunct, "int",
     "Targeted neighborhoods with F: accepted moves between gradient recomputations (20)", {"grad-every"});
+  args::Flag _climb (objfunct, "bool",
+    "While the plan is not admissible, explore first the level moves (needs --targeted)", {"climb-levels"});
+  args::ValueFlag<double> _climb_after (objfunct, "double",
+    "Like --climb-levels, but only after this fraction of the evaluation budget", {"climb-after"});
   args::Flag _rescue (objfunct, "bool",
     "If a local search ends in a non admissible plan, continue it with the objective function (needs --targeted)",
     {"rescue"});
@@ -353,6 +357,11 @@ int main(int argc, char** argv){
     else if(dynamic_cast<EvaluatorF*>(evaluators[sf_eval]))
       ils.set_targeted_F(evaluators[sf_eval], (_grad_every)? _grad_every.Get() : 20);
     else { cerr << "--targeted needs a GS or F evaluator as search function" << endl; return 1; }
+  }
+  if(_climb || _climb_after){
+    if(!_targeted){ cerr << "--climb-levels and --climb-after need --targeted" << endl; return 1; }
+    ils.climb_levels = true;
+    if(_climb_after) ils.climb_after = _climb_after.Get();
   }
   if(_rescue){
     if(!_targeted){ cerr << "--rescue needs --targeted" << endl; return 1; }

@@ -14,6 +14,8 @@
 #include <vector>
 #include <map>
 #include <tuple>
+#include <unordered_map>
+#include <cmath>
 
 #include "Plan.h"
 #include "Evaluator.h"
@@ -85,6 +87,9 @@ public:
 
   // if a local search ends in a non admissible plan, continue with the objective function (needs --targeted)
   bool rescue=false;
+  // while the plan is not admissible, explore first the level moves (needs --targeted)
+  bool climb_levels=false;
+  double climb_after=0.0; // ... only after this fraction of the budget
   long rescues=0;
 
   // best value found for each evaluator
@@ -142,6 +147,11 @@ private:
 
   // swap moves: (beamlet A decreased, beamlet B increased) of each move
   vector< pair<int,int> > swap_pairs;
+  struct SwapInfo { int angle; int st; double dA, dB; };   // station angle/index and intensity steps of each pair
+  vector<SwapInfo> swap_info;
+  struct TumorCrit { int o; int idx; double min; int below; };
+  vector<TumorCrit> swap_tumor;                   // tumor criteria and voxels below the minimum now
+  bool swap_admissible(int pair_id);
   int swap_candidates=6;
   vector<NeighborMove> getSwapMoves(Plan& P);
   static list<pair<int,double> > apply_swap(Station& s, pair<int,int> ab);
