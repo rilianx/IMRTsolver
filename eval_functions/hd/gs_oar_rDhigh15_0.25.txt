@@ -1,0 +1,11 @@
+gs_oar
+D 95 2 72.2 0 0.5
+D 00 2 0 81.32 0.25
+
+#Bladder (organ 0)
+Dmean 00 0 0 50.0 0.125
+
+#Rectum (organ 1)
+Dmean 00 1 0 50.0 0.125
+# high dose: RTOG 0415 / QUANTEC, V75 < 15%
+Dhigh 15 1 0 75.0 0.25

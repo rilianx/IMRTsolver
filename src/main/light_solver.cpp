@@ -40,7 +40,7 @@ static vector<double> split_doubles(const string& s){
 }
 
 /* Score file: the evaluator type (gs|gs2|gs_ils|gs_sqr|gs_relu|gs_oar) followed by
- * one criterion per line: type(D|Dmean) x organ min max weight. Lines starting with # are comments. */
+ * one criterion per line: type(D|Dmean|Dlow|Dhigh) x organ min max weight. Lines starting with # are comments. */
 static EvaluatorGS* load_evaluator(FluenceMap& fm, const string& file){
   ifstream indata(file);
   if(!indata) throw runtime_error("unable to open score file: " + file);
@@ -71,6 +71,7 @@ static EvaluatorGS* load_evaluator(FluenceMap& fm, const string& file){
     if (type=="D") st = Score::D;
     else if (type=="Dmean") st= Score::Dmean;
     else if (type=="Dlow") st= Score::Dlow;
+    else if (type=="Dhigh") st= Score::Dhigh;
     else throw invalid_argument("unknown score type in " + file + ": " + type);
     if (hard && max_value<=0) throw invalid_argument("a hard criterion needs a maximum value: " + file);
     scores.push_back(Score(st,x,organ,min_value,max_value,weight));

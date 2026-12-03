@@ -19,12 +19,13 @@ namespace imrt {
  *     D:     dose received by at least x% of the voxels of the organ (D00 = max dose)
  *     Dmean: mean dose of the organ (x is ignored)
  *     Dlow:  mean dose of the (100-x)% coldest voxels (smooth version of D x, Dlow x <= D x)
+ *     Dhigh: mean dose of the x% hottest voxels (smooth version of D x for upper bounds, Dhigh x >= D x)
  *  A criterion preceded by '!' in the score file is a hard upper bound (it counts for admissibility).
  *  Tumor criteria have min>0 (lower bound), organ criteria have max>0 (upper bound).
  */
 class Score{
 public:
-    enum Type{D, Dmean, Dlow};
+    enum Type{D, Dmean, Dlow, Dhigh};
 
     Score(Type t, double x, int organ, double min_value, double max_value, double weight) :
         t(t), x(x), organ(organ), weight(weight), max_value(max_value), min_value(min_value) { }
@@ -128,6 +129,15 @@ private:
         return s/(idx+1);
     }
 
+    // mean of the x% hottest voxels (v is reordered)
+    static double computeDhigh(vector<double>& v, double x){
+        int idx = (v.size()-1)*(1.0-x/100.0);
+        std::nth_element(v.begin(), v.begin()+idx, v.end());
+        long double s=0.0;
+        for(int i=idx; i<v.size(); i++) s+=v[i];
+        return s/(v.size()-idx);
+    }
+
     // Evaluate FM + deltaFM (deltaFM=NULL: current FM)
     double eval_with(const DeltaFM* deltaFM) const {
         for(int o=0; o<FM.size(); o++){
@@ -142,6 +152,8 @@ private:
                 score.value = computeD(scratch[o], score.x);
             else if(score.t == Score::Dlow)
                 score.value = computeDlow(scratch[o], score.x);
+            else if(score.t == Score::Dhigh)
+                score.value = computeDhigh(scratch[o], score.x);
             else{
                 long double s = sum[o];
                 if(deltaFM) for(auto& kd : (*deltaFM)[o]) s += kd.second;
