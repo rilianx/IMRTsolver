@@ -44,8 +44,9 @@ def run(name, inst_file, seeds, jobs, args, save_fm=False):
             tasks.append((inst, s, out))
     def one(t):
         inst, s, out = t
+        # "{inst}" in an argument is replaced by the instance name (e.g. a per-instance --initial-plan file)
         cmd = [exe, f"--file-dep={inst}", f"--file-coord={coord_file(inst)}", f"--seed={s}",
-               f"--output-file={out}.tmp"] + args
+               f"--output-file={out}.tmp"] + [a.replace("{inst}", os.path.basename(inst)[:-4]) for a in args]
         if save_fm: cmd.append(f"--output-fm={out[:-5]}.fm")
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
         if r.returncode == 0: os.replace(out+".tmp", out)

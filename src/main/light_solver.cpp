@@ -226,6 +226,9 @@ int main(int argc, char** argv){
     "File to output all indicators for each accepted move (convergence)", {"output-file"});
   args::ValueFlag<string> _fm_output (io_opt, "string",
     "File to output the dose of every voxel of the best solution (one line per organ)", {"output-fm"});
+  args::ValueFlag<string> _initial_plan (io_opt, "string",
+    "File with the initial intensities: one line per station (in the order of the angles) with the integer intensity "
+    "of each beamlet of the angle, in beamlet order (e.g. a rounded fluence map optimization solution)", {"initial-plan"});
   args::Flag _verbose (io_opt, "bool", "Verbose", {"verbose"});
   args::Flag _build_cache (io_opt, "bool",
     "Only read the instance (creating the binary cache of its deposition files) and exit", {"build-cache"});
@@ -348,6 +351,24 @@ int main(int argc, char** argv){
     cout << "##   Initial intensity: " << initial_intensity << endl;
   }
   Plan P (collimator, bac, max_apertures, max_intensity, initial_intensity);
+  if(_initial_plan){
+    ifstream in(_initial_plan.Get());
+    if(!in) { cerr << "unable to open " << _initial_plan.Get() << endl; return 1; }
+    for(Station* s : P.get_stations()){
+      string line;
+      if(!getline(in, line)) { cerr << "missing line for angle " << s->getAngle() << " in --initial-plan" << endl; return 1; }
+      stringstream ss(line);
+      for(auto& bp : s->beam2pos){
+        int v;
+        if(!(ss >> v) || v < 0 || v > max_intensity) { cerr << "bad intensity in --initial-plan (angle " << s->getAngle() << ")" << endl; return 1; }
+        s->change_intensity(bp.second.first, bp.second.second, v);
+      }
+    }
+    for(Station* s : P.get_stations())
+      if((int) s->int2nb.size() > max_apertures)
+        cerr << "warning: angle " << s->getAngle() << " has " << s->int2nb.size() << " intensity levels (> max apertures)" << endl;
+    cout << "##   Initial plan: " << _initial_plan.Get() << endl;
+  }
 
   Evaluator* sf = NULL;
   if(_sf_mix && _sf_mix.Get()!=0.0)
