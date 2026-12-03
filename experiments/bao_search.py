@@ -49,6 +49,7 @@ class Search:
 
     def map_plan(self, plan, old, new):
         """plan (dict angle -> intensities) of the angles old, for the angles new (sorted, one beam may differ)"""
+        if plan is None: return None
         out, free = {}, [a for a in old if a not in new]
         for a in new:
             if a in plan: out[a] = plan[a]; continue
@@ -58,6 +59,28 @@ class Search:
         return out
 
     def run(self, angles, plan, neval, seed):
+        if self.a.evaluator == "fmo": return self.run_fmo(angles)
+        return self.run_ils(angles, plan, neval, seed)
+
+    def timeout(self):
+        return self.a.time_budget and time.time() - self.t0 >= self.a.time_budget
+
+    def run_fmo(self, angles):
+        """FMO evaluator (literature BAO): LP of fmo_baseline.py (continuous fluences, CVaR coverage) on a fixed random
+        subset of at most --fmo-voxels voxels per organ; value = GS of the continuous solution on all the voxels"""
+        import lower_bound as LB, fmo_baseline as FM, gscore as G
+        mats = LB.load(B.instance(self.a.patient, angles, self.data))
+        if not hasattr(self, "rows"):
+            r = np.random.RandomState(self.a.seed)
+            self.rows = [np.sort(r.choice(M.shape[0], min(M.shape[0], self.a.fmo_voxels), replace=False))
+                         for M in mats]
+            self.scores = G.load_scores(self.a.fmo_scores)[1]
+        x, status = FM.solve_fmo(self.scores, [M[rw] for M, rw in zip(mats, self.rows)], self.a.fmo_time)
+        v = G.gs_relu(self.scores, [M @ x for M in mats])[0]
+        self.evals += 1; self.runs += 1
+        return v, None
+
+    def run_ils(self, angles, plan, neval, seed):
         """short ILS on the angles from the plan (None: uniform intensity); returns (value, plan)"""
         inst = B.instance(self.a.patient, angles, self.data)
         tag = f"{'-'.join(map(str, angles))}_{seed}"
@@ -102,12 +125,13 @@ class Search:
     def local_search(self, angles, value, plan):
         """first improvement (at batch level) with the stay candidate in every batch"""
         tried = set()
-        while self.evals < self.a.budget:
+        while self.evals < self.a.budget and not self.timeout():
             nb = [n for n in self.neighbors(angles) if tuple(n) not in tried] if not self.a.fixed else []
             if not nb and not self.a.fixed: break
             self.rng.shuffle(nb)
-            cands = [angles] + nb[:self.a.j - 1] if not self.a.fixed else [angles] * self.a.j
-            tried.update(tuple(c) for c in cands[1:])
+            if self.a.evaluator == "fmo": cands = nb[:self.a.j]        # deterministic: no stay candidate
+            else: cands = [angles] + nb[:self.a.j - 1] if not self.a.fixed else [angles] * self.a.j
+            tried.update(tuple(c) for c in (cands if self.a.evaluator == 'fmo' else cands[1:]))
             res = self.batch(cands, plan, angles)
             v, c, p = min(res, key=lambda t: t[0])
             if v < value:
@@ -139,7 +163,7 @@ class Search:
         self.a.budget = int(budget * (1 - self.a.final))      # angle search budget
         angles, value, plan = self.local_search(angles, value, plan)
         if value < best[1]: best = (angles, value, plan)
-        while self.evals < self.a.budget and not self.a.fixed:
+        while self.evals < self.a.budget and not self.a.fixed and not self.timeout():
             pa = self.perturb(best[0])
             v, p = self.run(pa, self.map_plan_multi(best[2], best[0], pa), self.a.neval, self.rng.randrange(1, 2 ** 30))
             self.record("pert", pa, v)
@@ -153,6 +177,7 @@ class Search:
 
     def map_plan_multi(self, plan, old, new):
         """like map_plan for several moved beams: each new angle takes the nearest unused old angle"""
+        if plan is None: return None
         out, free = {}, list(old)
         for a in new:
             if a in plan: out[a] = plan[a]; free.remove(a)
@@ -175,6 +200,11 @@ if __name__ == "__main__":
     ap.add_argument("--steps", default="5,10"); ap.add_argument("--min-sep", type=int, default=20)
     ap.add_argument("--pert-beams", type=int, default=2); ap.add_argument("--pert-max", type=int, default=30)
     ap.add_argument("--fixed", action="store_true")
+    ap.add_argument("--evaluator", default="ils", choices=["ils", "fmo"],
+                    help="evaluation of an angle set: warm-started short ILS (ils) or FMO (fmo; --budget counts FMOs)")
+    ap.add_argument("--fmo-voxels", type=int, default=2000); ap.add_argument("--fmo-time", type=float, default=600)
+    ap.add_argument("--fmo-scores", default=os.path.join(ROOT, "eval_functions/hd/gs_oar_ptv_0.5.txt"))
+    ap.add_argument("--time-budget", type=float, default=0, help="seconds (0: no limit)")
     ap.add_argument("--init-plan", help="initial plan of the first ILS (--initial-plan of the solver; angles of --start, sorted)")
     ap.add_argument("--final", type=float, default=0.0, help="fraction of the budget for the final intensification")
     a = ap.parse_args(argv)
@@ -185,5 +215,5 @@ if __name__ == "__main__":
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(dict(patient=a.patient, seed=a.seed, args=vars(a), solver=solver, angles=angles, value=value,
                    evals=S.evals, runs=S.runs, time=time.time() - S.t0, log=S.log,
-                   plan={str(k): v.tolist() for k, v in plan.items()}), open(a.out, "w"))
+                   plan={str(k): v.tolist() for k, v in plan.items()} if plan else None), open(a.out, "w"))
     print("## best", "-".join(map(str, angles)), value, f"evals {S.evals} time {time.time() - S.t0:.0f}s")
