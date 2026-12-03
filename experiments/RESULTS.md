@@ -179,3 +179,14 @@ CERR (14 × 10 semillas; variantes comparadas en el conjunto de prueba porque el
 | + `--climb-after=0.5` | 0/140 | -0.0777 | 4/10 | 0.10 | 6.6 |
 | swap último | 3/140 | -0.0781 | 4/10 | 0.15 | 4.7 |
 | swap último + `--climb-after=0.5` | 0/140 | -0.0770 | 3/11 | 0.011 | 5.1 |
+
+Confirmación en las 50 TRT de prueba (5 semillas), no usadas para elegir estas variantes:
+
+| configuración | no admisibles | gs_oar mediana | Dmean vejiga / recto (admisibles) | mejores/peores | tiempo (s) |
+|---|---|---|---|---|---|
+| z (irace) | 52/250 | 0.1658 | 37.63 / 41.13 | | 2.5 |
+| GS ajustada (swap primero) | 2/250 | -0.0836 | 29.93 / 35.63 | | 5.1 |
+| GS final (swap último + `--climb-after=0.5`) | 0/250 | -0.0818 | 30.21 / 35.90 | 9/41 vs ajustada (p = 2e-6); 50/0 vs z (p = 1.8e-15) | 5.3 |
+
+La configuración final elimina los planes no admisibles con un costo de ~2% en gs_oar (~0.3 Gy por órgano): el rescate se
+activa también en corridas que habrían alcanzado la admisibilidad después de la mitad del presupuesto.
