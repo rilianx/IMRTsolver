@@ -9,3 +9,8 @@ python3 experiments/campaign.py run fm_f_cerr experiments/cerr14.txt 1-3 -j 4 --
 python3 experiments/campaign.py run fm_gs_trt experiments/trt_test50.txt 1-2 -j 4 --fm -- $GS
 python3 experiments/campaign.py run fm_f_trt experiments/trt_test50.txt 1-2 -j 4 --fm -- $F
 rm -rf output
+# GS + high-dose rectum criterion (chosen on the training bank, experiments/run_hd_sweep.sh)
+HD="--evals=eval_functions/hd/gs_ils_rDhighA15_0.5.txt,eval_functions/hd/gs_oar_rDhighA15_0.5.txt"
+python3 experiments/campaign.py run fm_gshd_cerr experiments/cerr14.txt 1-3 -j 4 --fm -- $GS $HD
+python3 experiments/campaign.py run fm_gshd_trt experiments/trt_test50.txt 1-2 -j 4 --fm -- $GS $HD
+rm -rf output
