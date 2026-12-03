@@ -233,8 +233,8 @@ El GS actual no penaliza las dosis altas de los órganos; un criterio de alta do
 ## Criterio de dosis alta en recto (GS+HD)
 
 Nuevo tipo de criterio `Dhigh x` (media del x% más caliente; versión suave de D x para cotas superiores) y prefijo `@`
-(el criterio cuenta solo cuando el plan es admisible, también en la función de búsqueda GS2). Límite RTOG 0415 /
-QUANTEC V75 < 15% del recto ⇔ D15 ≤ 75 Gy. Barrido en el banco de entrenamiento (`run_hd_sweep.sh`, 20 TRT × 2
+(el criterio cuenta solo cuando el plan es admisible, también en la función de búsqueda GS2). Límite RTOG 0415
+V75 < 15% del recto ⇔ D15 ≤ 75 Gy. Barrido en el banco de entrenamiento (`run_hd_sweep.sh`, 20 TRT × 2
 semillas, `indicator_table.py`; sin TRT004):
 
 | variante | no adm. | HI | V107 | R Dmean | R V70 | R V75 | B Dmean | B V80 |
