@@ -459,3 +459,20 @@ Indicadores vs z (`indicators_ptv_*.csv`, `dvh_ptv_*.png`):
   V107 1.25 vs 0.02, HI 0.13 vs 0.11, Dmax 81.4 vs 80.6, vejiga V80 1.4 vs 0.2 (todo dentro de RTOG 0415 / ICRU 83 en promedio).
 - D95 queda justo en 72.2 (el GS no premia sobrecobertura); z cubre más (72.9-73.8).
 - Con TRT004 (no admisible para z en 20/100) los puntos calientes suben: V107 12.2 (FMO+ILS) vs 11.5 (ILS uniforme) vs 2.7 (z).
+
+# Rama gscore-bao: optimización de ángulos + GS
+
+## Datos por ángulo (`bao_data.py`)
+
+Cada paciente tiene matrices para los 14 conjuntos equidistantes de 5 ángulos, que cubren los 70 ángulos 0..345 cada 5°
+(cada ángulo en un solo conjunto). Las columnas de cada ángulo se separan y se arma una instancia del solver para
+cualquier conjunto de ángulos (`data/BAO/`, no versionado; el solver lee caches `.dat.bin` generados directamente).
+
+Vóxeles: en CERR todos los conjuntos tienen los mismos. En TRT el PTV es igual, pero recto y vejiga varían entre
+conjuntos (vóxeles presentes en todos / unión): TRT001 recto 8499/8500; TRT002 vejiga 48084/53458 (−10%); TRT003
+recto 6271/6465 (−3%), vejiga 11132/11365; TRT004 recto 12269/12956 (−5%), vejiga 20836/22968 (−9%); TRT005 recto
+21103/21171. Los vóxeles que faltan en algún conjunto reciben dosis altas (no son vóxeles sin dosis), así que se
+usa la intersección. Con ella, rearmar un conjunto equidistante reproduce exactamente las dosis originales en esos vóxeles.
+
+Prueba (TRT003, ILS GS+HD+PTV, 10k evaluaciones, semilla 1): original 0-70-140-210-280 −0.157; rearmado (intersección)
+−0.148; conjunto no equidistante 0-75-140-215-280 −0.154.
