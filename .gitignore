@@ -42,3 +42,4 @@ __pycache__/
 /experiments/irace/AS_irace
 /experiments/irace/exec-*/
 /data/BAO
+data/CORT/
