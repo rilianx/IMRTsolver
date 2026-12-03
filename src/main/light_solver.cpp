@@ -67,6 +67,8 @@ static EvaluatorGS* load_evaluator(FluenceMap& fm, const string& file){
     indata >>  x >> organ >> min_value >> max_value >> weight;
     bool hard = (type[0]=='!');
     if (hard) type = type.substr(1);
+    bool after = (type[0]=='@');
+    if (after) type = type.substr(1);
     Score::Type st;
     if (type=="D") st = Score::D;
     else if (type=="Dmean") st= Score::Dmean;
@@ -76,6 +78,7 @@ static EvaluatorGS* load_evaluator(FluenceMap& fm, const string& file){
     if (hard && max_value<=0) throw invalid_argument("a hard criterion needs a maximum value: " + file);
     scores.push_back(Score(st,x,organ,min_value,max_value,weight));
     scores.back().hard = hard;
+    scores.back().after_admissible = after;
   }
   return new EvaluatorGS(fm, vector<double>(), vector<double>(), vector<double>(), scores, t);
 }

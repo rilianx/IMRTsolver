@@ -21,6 +21,8 @@ namespace imrt {
  *     Dlow:  mean dose of the (100-x)% coldest voxels (smooth version of D x, Dlow x <= D x)
  *     Dhigh: mean dose of the x% hottest voxels (smooth version of D x for upper bounds, Dhigh x >= D x)
  *  A criterion preceded by '!' in the score file is a hard upper bound (it counts for admissibility).
+ *  An organ criterion preceded by '@' counts only once the plan is admissible (lexicographic: it does not
+ *  compete with the tumor coverage while the plan is not admissible; GS_RELU already does it for every organ).
  *  Tumor criteria have min>0 (lower bound), organ criteria have max>0 (upper bound).
  */
 class Score{
@@ -38,6 +40,8 @@ public:
     double min_value=0.0;
     // hard upper bound: violating it makes the plan non admissible
     bool hard=false;
+    // only counted when the plan is admissible
+    bool after_admissible=false;
 
     // value of the criterion in the last evaluated dose distribution
     mutable double value=0.0;
@@ -177,6 +181,7 @@ private:
         double s=0.0;
         for(const Score& score : scores){
             if(score.max_value>0.0){ //organs
+                if(score.after_admissible && !admissible) continue;
                 double r = score.value/score.max_value;
                 if(type==GS || type==GS2) s+=score.weight * r;
                 else if(type==GS_SQUARED) s+=score.weight * r*r;

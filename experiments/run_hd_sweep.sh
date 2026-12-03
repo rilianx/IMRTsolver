@@ -20,3 +20,10 @@ for w in 0.125 0.0625 0.25; do
     --evals=eval_functions/hd/gs_ils_rDhigh15_${w}.txt,eval_functions/hd/gs_oar_rDhigh15_${w}.txt
 done
 rm -rf output
+
+# '@': the high-dose criterion counts only once the plan is admissible (also in the search function)
+for w in 0.125 0.25 0.5; do
+  python3 experiments/campaign.py run hd_DhighA_${w}_bank $B 1-2 -j 4 --fm -- $GS \
+    --evals=eval_functions/hd/gs_ils_rDhighA15_${w}.txt,eval_functions/hd/gs_oar_rDhighA15_${w}.txt
+done
+rm -rf output
