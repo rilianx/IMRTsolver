@@ -481,3 +481,33 @@ y desde la FMO redondeada. Mediana sobre corridas:
 
 Banco de óptimos locales para probar escapes: `results/lo_bank/{uni,fmo}_<inst>.plan` (ILS 20k evaluaciones,
 semilla 1, 16 instancias del banco sin TRT004; `--output-plan`, se recargan con `--initial-plan`).
+
+## Estrategias de escape desde óptimos locales guardados (`station_kick.py`, `--perturbation-type`)
+
+Desde `lo_bank` (ILS 20k evaluaciones). GS = gs_oar_ptv_0.5.
+
+LP (TRT001_00 desde FMO, óptimo local −0.092):
+- Reoptimizar una estación en continuo (LP, resto fijo, cobertura exacta de los vóxeles hoy cubiertos): −0.093;
+  redondeada −0.084/−0.076; + ILS 2k: −0.088/−0.085. Con CVaR como cobertura el LP queda peor (−0.057).
+- LP de los pesos de las aperturas (formas fijas, 25 variables): −0.093 (los pesos ya están casi óptimos).
+- LP de todas las estaciones (cobertura exacta): −0.122 (TRT002_03 uniforme: −0.157 vs −0.105). El margen está en
+  el cambio conjunto, pero se pierde al hacerlo entregable:
+  - redondeo estación por estación re-resolviendo el resto: −0.105, −0.091, −0.072, −0.028, final −0.021; ILS 10k
+    desde ahí −0.086 vs −0.100 siguiendo desde el óptimo.
+  - conservando solo las formas de las aperturas (pesos variables): −0.119, −0.111, −0.102, −0.084 y el MILP final
+    (pesos enteros) no termina en 600 s (−0.059).
+
+Perturbaciones que liberan niveles (32 óptimos, ILS 10k, semilla 2; media final, mejor/peor vs actual):
+
+| perturbación | uniforme (16) | FMO (16) | % perturbaciones que mejoran |
+|---|---|---|---|
+| actual (4 movimientos al azar) | -0.1109 | -0.1304 | 17 |
+| fusionar 1 par de niveles | -0.1126 (7/8) | -0.1293 (5/11, p=0.04) | 7 |
+| fusionar 2 pares | -0.1131 (8/7) | -0.1271 (1/15, p=0.001) | 0 |
+| aplanar una estación | -0.1116 (5/11) | -0.1239 (1/15, p=0.0003) | 0 |
+
+Ninguna escapa mejor que la perturbación actual: liberar niveles da espacio, pero la búsqueda local no reconstruye
+una estructura mejor en ~400-800 evaluaciones; aplanar o fusionar mucho empeora los óptimos buenos (FMO).
+Con 20k evaluaciones el inicio FMO gana en 15/16 instancias; el mejor de los dos inicios apenas mejora (−0.1285 vs −0.1281).
+Conclusión: la brecha (continuo −0.12 vs entregable −0.09) es de la discretización (≤5 niveles, filas unimodales), no
+de escapar de un óptimo local con movimientos locales.
