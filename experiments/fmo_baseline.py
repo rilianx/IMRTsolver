@@ -30,10 +30,14 @@ def evaluate(scores, mats, x):
     return dict(gs=v, adm=bool(adm), **{f"{sc['type']}{sc['x']:g}_o{sc['organ']}": val for sc, val in zip(scores, vals)},
                 RV75=100 * float(np.mean(doses[1] >= 75)), PV107=100 * float(np.mean(doses[2] >= 81.32)))
 
-def solve_fmo(scores, mats, time_limit):
+def solve_fmo(scores, mats, time_limit, fixed=None, cover=None, integer=None, upper=None):
     """LP: sum over organ criteria of w (v/max - 1) for an admissible plan; tumor criteria as convex restrictions.
     Dmean: linear; D 00: max (epigraph); Dhigh x and D x (organ, x > 0, conservatively as Dhigh x): upper CVaR;
-    tumor D x >= min (conservatively) and Dlow x >= min: lower CVaR of the (100-x)% coldest voxels."""
+    tumor D x >= min (conservatively) and Dlow x >= min: lower CVaR of the (100-x)% coldest voxels.
+    fixed: optional constant dose of each organ (dose = M x + fixed), e.g. of the stations that are not optimized.
+    cover: optional {organ: voxel indices}: instead of the CVaR, these voxels must receive >= min (exact for D x when
+    they are the voxels covered by a current plan: the plan stays feasible).
+    integer: optional boolean mask of the columns that must be integer (MILP); upper: optional upper bounds of the columns."""
     import scipy.sparse as sp
     nb = mats[0].shape[1]; inf = highspy.kHighsInf
     cols_c, cols_lo = [], []          # extra variables: cost and lower bound
@@ -45,22 +49,26 @@ def solve_fmo(scores, mats, time_limit):
     pending = []                      # rows as (A_x (sparse n x nb), {col: coef array or scalar}, lo, up)
     for sc in scores:
         M = mats[sc["organ"]]; n = M.shape[0]
+        f = 0.0 if fixed is None else fixed[sc["organ"]]
         if sc["max"] > 0:
             a = sc["w"] / sc["max"]; const -= sc["w"]
             if sc["type"] == "Dmean":
                 obj_x += a * np.asarray(M.mean(axis=0)).ravel()
             elif sc["type"] == "D" and sc["x"] == 0:
-                z = newvars(1, a); pending.append((M, [(z, -1.0, None)], -inf, 0.0))
+                z = newvars(1, a); pending.append((M, [(z, -1.0, None)], -inf, 0.0 - f))
             elif sc["type"] in ("Dhigh", "D"):
                 k = n - int((n - 1) * (1 - sc["x"] / 100.0))
                 eta = newvars(1, a, -inf); sv = newvars(n, a / k)
-                pending.append((M, [(eta, -1.0, None), (sv, -1.0, n)], -inf, 0.0))   # M x - eta - s <= 0
+                pending.append((M, [(eta, -1.0, None), (sv, -1.0, n)], -inf, 0.0 - f))   # M x - eta - s <= 0
             else: raise ValueError(sc)
         else:
             if sc["type"] not in ("D", "Dlow"): raise ValueError(sc)
+            if cover is not None and sc["organ"] in cover:
+                idx = cover[sc["organ"]]; fi = f[idx] if np.ndim(f) else f
+                pending.append((M[idx], [], sc["min"] - fi, inf)); continue
             k = int((n - 1) * (1 - sc["x"] / 100.0)) + 1
             zeta = newvars(1, 0.0, -inf); u = newvars(n)
-            pending.append((M, [(u, 1.0, n), (zeta, -1.0, None)], 0.0, inf))         # u >= zeta - M x
+            pending.append((M, [(u, 1.0, n), (zeta, -1.0, None)], 0.0 - f, inf))         # u >= zeta - M x
             pending.append((None, [(zeta, 1.0, None), (u, -1.0 / k, n)], sc["min"], inf))  # zeta - mean(u) >= min
     nvar = nb + len(cols_c)
     for M, terms, lo_, up_ in pending:
@@ -70,15 +78,19 @@ def solve_fmo(scores, mats, time_limit):
             if cnt is None: A = A + sp.csr_matrix((np.full(nrow, coef), (np.arange(nrow), np.full(nrow, j))), shape=(nrow, nvar))
             elif nrow == cnt: A = A + sp.csr_matrix((np.full(cnt, coef), (np.arange(cnt), j + np.arange(cnt))), shape=(nrow, nvar))
             else: A = A + sp.csr_matrix((np.full(cnt, coef), (np.zeros(cnt, int), j + np.arange(cnt))), shape=(1, nvar))
-        blocks.append(A); rl += [lo_] * nrow; ru += [up_] * nrow
+        blocks.append(A); rl.append(np.broadcast_to(lo_, nrow)); ru.append(np.broadcast_to(up_, nrow))
     A = sp.vstack(blocks).tocsc()
-    c = np.concatenate([obj_x, cols_c]); lo = np.concatenate([np.zeros(nb), cols_lo]); up = np.concatenate([np.full(nb, MAXI), np.full(nvar - nb, inf)])
+    c = np.concatenate([obj_x, cols_c]); lo = np.concatenate([np.zeros(nb), cols_lo])
+    up = np.concatenate([np.full(nb, MAXI) if upper is None else np.asarray(upper, float), np.full(nvar - nb, inf)])
     h = highspy.Highs(); h.setOptionValue("output_flag", False); h.setOptionValue("time_limit", time_limit)
     lp = highspy.HighsLp(); lp.num_col_, lp.num_row_ = nvar, A.shape[0]
     lp.col_cost_, lp.col_lower_, lp.col_upper_ = c, lo, up
-    lp.row_lower_, lp.row_upper_ = np.array(rl), np.array(ru)
+    lp.row_lower_, lp.row_upper_ = np.concatenate(rl).astype(float), np.concatenate(ru).astype(float)
     lp.a_matrix_.format_ = highspy.MatrixFormat.kColwise
     lp.a_matrix_.start_, lp.a_matrix_.index_, lp.a_matrix_.value_ = A.indptr, A.indices, A.data
+    if integer is not None:
+        lp.integrality_ = [highspy.HighsVarType.kInteger if j < nb and integer[j] else highspy.HighsVarType.kContinuous for j in range(nvar)]
+        h.setOptionValue("mip_rel_gap", 1e-4)
     h.passModel(lp); h.run()
     return np.array(h.getSolution().col_value[:nb]), h.modelStatusToString(h.getModelStatus())
 
