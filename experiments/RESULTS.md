@@ -310,3 +310,17 @@ objetivo GS+HD exacto (Dmax y Dhigh como LP), HiGHS 1.16, 1 hilo, con otros proc
 La cota LP es válida pero débil: su solución tiene D95 real = 52 Gy (58% del PTV ≥ 72.2). El MILP big-M apenas la mejora en
 15 min (formulación débil, ~15 000 binarias). El óptimo de la fluencia continua está en [-0.246, -0.119]; la distancia entre el
 plan entregable y la mejor fluencia continua conocida (0.047) es una cota superior del costo de la entregabilidad + heurística.
+
+## Corrección del rescate (v2)
+
+En la ablación (v1) quitar el rescate mejoraba TRT (37/13). Causa: el ascenso por niveles se activaba cada vez que el plan
+actual no era admisible, lo que ocurre a menudo tras perturbar el mejor plan, aunque ya se hubiera encontrado uno admisible.
+v2: el ascenso solo actúa antes del primer plan admisible (`ILS::ever_admissible`). 10 000 evaluaciones, 3 semillas:
+
+| | CERR no adm. | CERR GS+HD media | TRT no adm. | TRT GS+HD media |
+|---|---|---|---|---|
+| v2 | 0/42 | -0.0756 | 0/150 | -0.0904 |
+| v1 | 0/42 | -0.0724 (v2 mejor 12/14, p = 6e-4) | 0/150 | -0.0882 (v2 mejor 38/50, p = 3e-4) |
+| sin rescate | 2/42 | -0.0175 (v2 mejor 10/14, p = 0.049) | 0/150 | -0.0906 (14/15, p = 0.71) |
+
+Se re-ejecutan con v2 la ablación, `run_final_fm.sh` (GS+HD) y la curva TRT; las secciones anteriores con GS+HD son de v1.
