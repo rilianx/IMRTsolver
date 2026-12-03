@@ -41,3 +41,4 @@ extras/toPNG/*.png
 __pycache__/
 /experiments/irace/AS_irace
 /experiments/irace/exec-*/
+/data/BAO
