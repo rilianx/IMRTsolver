@@ -79,8 +79,9 @@ def build(patient):
 class AngleData:
     """per-angle dose matrices of a patient: mat(o, a) is the (voxels x beamlets) CSC matrix of organ o, angle a"""
     def __init__(self, patient):
-        self.z = np.load(os.path.join(OUT, patient + ".npz")); self.cache = {}
+        self.patient = patient; self.z = None; self.cache = {}
     def mat(self, o, a):
+        if self.z is None: self.z = np.load(os.path.join(OUT, self.patient + ".npz"))
         if (o, a) not in self.cache:
             k = f"o{o}_a{a}_"
             self.cache[o, a] = sp.csc_matrix((self.z[k + "data"], self.z[k + "indices"], self.z[k + "indptr"]),
@@ -105,14 +106,22 @@ def write_cache(path, src, M, angles, nb):
             c += nb[a]
 
 ORGANS = ("BLADDER", "RECTUM", "PTV")
+CORT_ORGANS = ("BLADDER", "RECTUM", "FEMHEADL", "FEMHEADR", "PTVHIGH", "PTVLOW")   # cort_data.py
+
+def organs(patient): return CORT_ORGANS if patient.startswith("CORT") else ORGANS
+def angles(patient): return list(range(0, 360, 2)) if patient.startswith("CORT") else ANGLES
+def coord_file(patient):
+    if patient.startswith("CORT"): return f"data/BAO/{patient}-coord.txt"
+    return "data/Equidistantes/equidist-coord.txt" if patient == "CERR" else f"data/TRT00X/{patient}-coord.txt"
 
 def angle_file(patient, o, a):
     """per-angle deposition file of the solver (stub + cache): data/BAO/<patient>/<a>-DDM_<organ>.dat; the solver
     takes the angle from the numbers of the path and merges the files of the same organ (same voxels: intersection)"""
-    return os.path.join(OUT, patient, f"{a}-DDM_{ORGANS[o]}.dat")
+    return os.path.join(OUT, patient, f"{a}-DDM_{organs(patient)[o]}.dat")
 
 def angle_files(patient, data=None):
-    """write the per-angle files of every angle (once)"""
+    """write the per-angle files of every angle (once; the CORT files are written by cort_data.py)"""
+    if patient.startswith("CORT"): return
     nb = nbeamlets(patient)
     for a in ANGLES:
         for o in range(3):
@@ -130,7 +139,7 @@ def instance(patient, angles, data=None):
     angles = sorted(angles)
     name = ("equidist" if patient == "CERR" else patient) + "_bao_" + "-".join(map(str, angles))
     inst = os.path.join(OUT, name + ".txt")
-    files = [os.path.relpath(angle_file(patient, o, a), ROOT) for o in range(3) for a in angles]
+    files = [os.path.relpath(angle_file(patient, o, a), ROOT) for o in range(len(organs(patient))) for a in angles]
     text = " ".join(map(str, angles)) + "\n" + "\n".join(files) + "\n"
     if not os.path.exists(inst) or open(inst).read() != text:   # atomic: instances are written by parallel runs
         tmp = f"{inst}.{os.getpid()}.{threading.get_ident()}"

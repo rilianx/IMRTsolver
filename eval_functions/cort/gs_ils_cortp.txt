@@ -1,0 +1,21 @@
+gs_ils
+# CORT prostate (experiments/cort_data.py): 0 bladder, 1 rectum, 2-3 femoral heads, 4 PTV 68 Gy, 5 PTV 56 Gy (without PTV 68)
+# thresholds of gs_oar_ptv_0.5 (76 Gy prescription) scaled to 68 Gy
+D 95 4 64.6 0 0.5
+D 00 4 0 72.76 0.25
+D 95 5 53.2 0 0.5
+
+#Bladder, rectum: Dmean, rectum high dose (RTOG 0415 V75 < 15% at 76 Gy -> 67.1 Gy at 68 Gy)
+Dmean 00 0 0 44.7 0.125
+Dmean 00 1 0 44.7 0.125
+@Dhigh 15 1 0 67.1 0.5
+
+#Femoral heads (RTOG 0415: D5 < 50 Gy)
+Dmean 00 2 0 30.0 0.0625
+Dmean 00 3 0 30.0 0.0625
+@Dhigh 5 2 0 50.0 0.25
+@Dhigh 5 3 0 50.0 0.25
+
+#PTV hot spots (ICRU 83: D2 <= 107%); PTV 56: D2 <= 107% of 68 Gy (it surrounds the PTV 68)
+@Dhigh 2 4 0 72.76 0.5
+@Dhigh 2 5 0 72.76 0.25

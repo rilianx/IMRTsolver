@@ -4,7 +4,7 @@ intensity ILS (the light solver) warm-started from the plan of the current set.
 
   python3 experiments/bao_search.py <patient> <out.json> [--seed S] [--budget EVALS] [-j N] [--start a1,a2,...]
          [--neval EVALS] [--init-eval EVALS] [--steps 5,10] [--min-sep DEG] [--pert-beams K] [--pert-max DEG]
-         [--fixed] -- <solver args (objective, ILS parameters)>
+         [--fixed] [--final F] -- <solver args (objective, ILS parameters)>
 
 Outer ILS on the angles:
 - local search: a neighbor moves one beam by +-steps (degrees); neighbors are visited in random order in batches of
@@ -16,6 +16,7 @@ Outer ILS on the angles:
   from there; the best set is replaced if the local optimum is better.
 - the plan of a moved beam is taken from the old beam: each beamlet gets the intensity of the beamlet of the old angle
   with the nearest beam's-eye-view coordinates (the other stations keep their intensities).
+--final F: the last fraction F of the budget continues the short ILS runs on the best angles (no moves).
 --fixed: no angle moves (baseline: the same budget of warm-started short ILS runs on the starting angles).
 Budget: total solver evaluations (the first ILS on the starting angles has --init-eval evaluations).
 """
@@ -27,8 +28,7 @@ import bao_data as B
 
 ROOT = B.ROOT
 
-def coord_file(patient):
-    return "data/Equidistantes/equidist-coord.txt" if patient == "CERR" else f"data/TRT00X/{patient}-coord.txt"
+coord_file = B.coord_file
 
 def coords(patient):
     files = dict(l.strip().split(";") for l in open(os.path.join(ROOT, coord_file(patient))) if l.strip())
@@ -38,13 +38,13 @@ def coords(patient):
 def circ(a, b):
     d = abs(a - b) % 360; return min(d, 360 - d)
 
-def valid(angles, min_sep):
-    return all(a in B.ANGLES for a in angles) and all(circ(a, b) >= min_sep for i, a in enumerate(angles) for b in angles[i + 1:])
+def valid(angles, min_sep, available=B.ANGLES):
+    return all(a in available for a in angles) and all(circ(a, b) >= min_sep for i, a in enumerate(angles) for b in angles[i + 1:])
 
 class Search:
     def __init__(self, a, solver_args, tmp):
         self.a, self.args, self.tmp = a, solver_args, tmp
-        self.C = coords(a.patient); self.data = B.AngleData(a.patient)
+        self.C = coords(a.patient); self.avail = set(B.angles(a.patient)); self.data = B.AngleData(a.patient)
         self.evals = 0; self.runs = 0; self.log = []; self.t0 = time.time()
 
     def map_plan(self, plan, old, new):
@@ -96,7 +96,7 @@ class Search:
             for s in self.a.steps:
                 for d in (-s, s):
                     n = sorted(angles[:i] + [(angles[i] + d) % 360] + angles[i + 1:])
-                    if valid(n, self.a.min_sep): out.append(n)
+                    if valid(n, self.a.min_sep, self.avail): out.append(n)
         return out
 
     def local_search(self, angles, value, plan):
@@ -123,7 +123,7 @@ class Search:
             for i in self.rng.sample(range(len(n)), self.a.pert_beams):
                 n[i] = (n[i] + self.rng.choice([-1, 1]) * 5 * self.rng.randint(2, self.a.pert_max // 5)) % 360
             n = sorted(n)
-            if valid(n, self.a.min_sep) and len(set(n)) == len(n): return n
+            if valid(n, self.a.min_sep, self.avail) and len(set(n)) == len(n): return n
         return angles
 
     def solve(self):
@@ -134,6 +134,8 @@ class Search:
         best = (angles, value, plan)
         angles, value, plan = self.local_search(angles, value, plan)
         if value < best[1]: best = (angles, value, plan)
+        budget = self.a.budget
+        self.a.budget = int(budget * (1 - self.a.final))      # angle search budget
         while self.evals < self.a.budget and not self.a.fixed:
             pa = self.perturb(best[0])
             v, p = self.run(pa, self.map_plan_multi(best[2], best[0], pa), self.a.neval, self.rng.randrange(1, 2 ** 30))
@@ -141,6 +143,9 @@ class Search:
             angles, value, plan = self.local_search(pa, v, p)
             if value < best[1]:
                 best = (angles, value, plan); self.record("best", angles, value)
+        if self.evals < budget:                                # final intensification of the best angles
+            self.a.budget, self.a.fixed = budget, True
+            best = self.local_search(*best)
         return best
 
     def map_plan_multi(self, plan, old, new):
@@ -167,6 +172,7 @@ if __name__ == "__main__":
     ap.add_argument("--steps", default="5,10"); ap.add_argument("--min-sep", type=int, default=20)
     ap.add_argument("--pert-beams", type=int, default=2); ap.add_argument("--pert-max", type=int, default=30)
     ap.add_argument("--fixed", action="store_true")
+    ap.add_argument("--final", type=float, default=0.0, help="fraction of the budget for the final intensification")
     a = ap.parse_args(argv)
     a.start = [int(x) for x in a.start.split(",")]; a.steps = [int(x) for x in a.steps.split(",")]
     with tempfile.TemporaryDirectory() as tmp:
