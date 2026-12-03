@@ -476,3 +476,41 @@ usa la intersección. Con ella, rearmar un conjunto equidistante reproduce exact
 
 Prueba (TRT003, ILS GS+HD+PTV, 10k evaluaciones, semilla 1): original 0-70-140-210-280 −0.157; rearmado (intersección)
 −0.148; conjunto no equidistante 0-75-140-215-280 −0.154.
+
+## Búsqueda local en ángulos + ILS (`bao_search.py`)
+
+Instancias: `bao_data.py angles` escribe un archivo (stub + caché) por ángulo y órgano; una instancia es la lista de los
+archivos de sus ángulos (el solver los une). `--output-plan` del solver escribe las intensidades del mejor plan.
+
+ILS sobre los ángulos (5 haces, 0..345 cada 5°, separación mínima 20°):
+- búsqueda local: mover un haz ±5° o ±10°; cada vecino se evalúa con un ILS corto (1500 evaluaciones, GS+HD+PTV, parámetros
+  de `run_final_ptv.sh`) que parte del plan actual (el haz movido toma la intensidad del beamlet más cercano en BEV del haz
+  anterior); lotes de 4 corridas en paralelo, cada lote incluye "quedarse" (el mismo ILS corto sin mover ángulos), así un
+  movimiento se acepta solo si supera la búsqueda adicional en los ángulos actuales; primera mejora a nivel de lote;
+- perturbación: desde el mejor conjunto, mover 1 o 2 haces entre 10° y 30°, búsqueda local, se acepta si mejora al mejor.
+- base `fixed`: el mismo presupuesto en ILS cortos encadenados sobre 0-70-140-210-280 (un ILS único de 60k evaluaciones da
+  lo mismo: TRT003 −0.166 vs −0.169).
+
+Piloto (`run_bao_pilot.sh`, `bao_table.py`): 6 pacientes desde 0-70-140-210-280, 200k evaluaciones (10k iniciales), 2 semillas:
+
+| variante | CERR | TRT001 | TRT002 | TRT003 | TRT004 | TRT005 | media | mejor/peor que fixed | p (Wilcoxon) | t (s) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| fixed | -0.115 | -0.078 | -0.123 | -0.168 | -0.087 | -0.119 | -0.115 | | | 70 |
+| BAO, perturba 1 haz | -0.156 | -0.080 | -0.107 | -0.257 | -0.207 | -0.185 | -0.165 | 10/2 | 0.012 | 81 |
+| BAO, perturba 2 haces | -0.136 | -0.092 | -0.142 | -0.237 | -0.240 | -0.208 | -0.176 | 11/1 | 0.0015 | 84 |
+
+Las mayores ganancias en TRT003-005 (hasta −0.087 → −0.268 en TRT004). Los ángulos finales varían entre semillas (paisaje
+multimodal). Defecto: tras perturbar, el mejor conjunto deja de refinarse y los perturbados parten peor (TRT002 s1 con
+1 haz termina en los ángulos iniciales con −0.099, peor que fixed −0.123): `--final F` reserva la fracción F del
+presupuesto para seguir el ILS en el mejor conjunto.
+
+## CORT próstata (`cort_data.py`)
+
+Dataset CORT (Craft et al. 2014, GigaScience; GigaDB doi 10.5524/100110; `data/CORT`, no versionado). Próstata: 180 haces
+coplanares (0..358 cada 2°), beamlets 1×1 cm (~110-160 por haz), dosis CERR. Órganos: vejiga, recto, cabezas femorales,
+PTV 68 Gy y PTV 56 Gy (sin los vóxeles del PTV 68). Dosis × 182 (intensidad uniforme 10 en 0-72-144-216-288 → mediana
+68 Gy en el PTV 68). GS `eval_functions/cort/`: umbrales de `gs_oar_ptv_0.5` escalados a 68 Gy + cabezas femorales
+(Dmean ≤ 30, @Dhigh 5 ≤ 50, RTOG 0415) + puntos calientes de los dos PTV. Hígado: 56 pares gantry/camilla (14 coplanares);
+TG119: 5 ángulos; cabeza y cuello: 65 GB, no descargado.
+
+Prueba (semilla 1, 100k): fixed 0-72-144-216-288 −0.358; BAO (pasos ±4°, ±10°) 72-158-212-294-356 −0.380.
