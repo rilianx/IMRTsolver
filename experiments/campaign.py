@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Run and compare experimental campaigns of the light solver.
 
-  run:      python3 experiments/campaign.py run <name> <instances file> <seeds> [-j N] -- <solver args>
+  run:      python3 experiments/campaign.py run <name> <instances file> <seeds> [-j N] [--fm] -- <solver args>
+            (--fm: also save the dose of every voxel of the best plan in <instance>-s<seed>.fm)
             (e.g. seeds: 1-10). Results: experiments/results/<name>/<instance>-s<seed>.conv
             The executable is copied to the campaign folder and the commit/md5 are recorded in version.txt.
             Runs already finished are skipped (the campaign can be resumed).
@@ -24,7 +25,7 @@ def parse_seeds(s):
         a, b = s.split("-"); return list(range(int(a), int(b)+1))
     return [int(x) for x in s.split(",")]
 
-def run(name, inst_file, seeds, jobs, args):
+def run(name, inst_file, seeds, jobs, args, save_fm=False):
     d = os.path.join(RES, name); os.makedirs(d, exist_ok=True)
     exe = os.path.join(d, "AS")
     if not os.path.exists(exe):
@@ -45,6 +46,7 @@ def run(name, inst_file, seeds, jobs, args):
         inst, s, out = t
         cmd = [exe, f"--file-dep={inst}", f"--file-coord={coord_file(inst)}", f"--seed={s}",
                f"--output-file={out}.tmp"] + args
+        if save_fm: cmd.append(f"--output-fm={out[:-5]}.fm")
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
         if r.returncode == 0: os.replace(out+".tmp", out)
         else: print("ERROR", inst, s, r.stderr[-300:])
@@ -94,8 +96,9 @@ if __name__ == "__main__":
     if sys.argv[1] == "run":
         rest = sys.argv[2:]; i = rest.index("--"); opts, args = rest[:i], rest[i+1:]
         jobs = os.cpu_count()
+        save_fm = "--fm" in opts; opts = [o for o in opts if o != "--fm"]
         if "-j" in opts: jobs = int(opts[opts.index("-j")+1]); opts = [o for k,o in enumerate(opts) if o!="-j" and (k==0 or opts[k-1]!="-j")]
-        run(opts[0], opts[1], parse_seeds(opts[2]), jobs, args)
+        run(opts[0], opts[1], parse_seeds(opts[2]), jobs, args, save_fm)
     elif sys.argv[1] == "compare":
         # column of the OF value in the final line: --col (default 7: gs_oar with two GS evaluators)
         a = sys.argv[2:]; col = 7
