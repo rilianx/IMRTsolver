@@ -459,3 +459,27 @@ Indicadores vs z (`indicators_ptv_*.csv`, `dvh_ptv_*.png`):
   V107 1.25 vs 0.02, HI 0.13 vs 0.11, Dmax 81.4 vs 80.6, vejiga V80 1.4 vs 0.2 (todo dentro de RTOG 0415 / ICRU 83 en promedio).
 - D95 queda justo en 72.2 (el GS no premia sobrecobertura); z cubre más (72.9-73.8).
 - Con TRT004 (no admisible para z en 20/100) los puntos calientes suben: V107 12.2 (FMO+ILS) vs 11.5 (ILS uniforme) vs 2.7 (z).
+
+## Ablación del método final (FMO + ILS, GS+HD+PTV)
+
+`run_ablation_final.sh` + campañas reutilizadas; `ablation_table.py --scores gs_oar_ptv_0.5.txt`, 3 semillas, 10k
+evaluaciones, todo admisible. GS medio (mejor/peor que el método completo):
+
+| variante | CERR (14) | TRT sin TRT004 (40) |
+|---|---|---|
+| completo (FMO + ILS) | -0.1377 | -0.1241 |
+| − `@` (términos de dosis alta siempre) | -0.1332 (0/14) | -0.1111 (0/40) |
+| − swap | -0.1215 (0/14) | -0.0965 (1/39) |
+| − rescate | -0.1377 (0/0) | -0.1241 (0/0) |
+| − guía por gradiente (y swap) | -0.1008 (0/14) | -0.0633 (0/40) |
+| − inicio FMO (ILS desde uniforme) | -0.1003 (0/14) | -0.1029 (2/38) |
+| − ILS (FMO redondeada) | -0.058 | +0.005 |
+| − criterio PTV (FMO + ILS con GS+HD)* | -0.1359 (3/11) | -0.1061 (4/36) |
+
+Todas las diferencias p ≤ 1e-4 salvo − PTV en CERR (p = 0.08) y − rescate (idéntico).
+- El rescate nunca actúa partiendo de la FMO (el plan inicial ya es admisible): sobra en el método final; solo
+  importa desde intensidad uniforme (ablación anterior: 2/42 no admisibles en CERR sin él).
+- La guía por gradiente es el componente que más aporta, luego el swap, la FMO y `@`.
+- *− PTV optimiza otro objetivo, así que en el GS final pierde por construcción; su efecto se mide en los
+  indicadores (PTV V107 17% → 1.25%, HI 0.18 → 0.13 en TRT).
+- Tiempos no comparables (campañas corridas con distinta carga de la máquina); pendiente medirlos limpios.
