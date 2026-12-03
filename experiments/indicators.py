@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Clinical indicators and DVH from the dose files (.fm) of campaigns run with --fm.
 
-  python3 experiments/indicators.py <campaign A>[=label] <campaign B>[=label] [--png dvh.png] [--csv out.csv]
+  python3 experiments/indicators.py <campaign A>[=label] <campaign B>[=label] [--png dvh.png] [--csv out.csv] [--exclude INSTANCE_PREFIX]
 
 The .fm files have one line per organ (comma separated voxel doses): 0 = bladder, 1 = rectum, 2 = PTV.
 Indicators are averaged over the seeds of each instance; A and B are compared instance by instance
@@ -63,10 +63,12 @@ if __name__ == "__main__":
     args = sys.argv[1:]; png = csv = None
     if "--png" in args: png = args[args.index("--png")+1]; args = [a for a in args if a not in ("--png", png)]
     if "--csv" in args: csv = args[args.index("--csv")+1]; args = [a for a in args if a not in ("--csv", csv)]
+    excl = None
+    if "--exclude" in args: excl = args[args.index("--exclude")+1]; args = [a for a in args if a not in ("--exclude", excl)]
     names = [a.split("=", 1)[0] for a in args[:2]]
     labels = [a.split("=", 1)[1] if "=" in a else a for a in args[:2]]
     A, B = load(names[0]), load(names[1])
-    common = sorted(set(A) & set(B))
+    common = sorted(i for i in set(A) & set(B) if not (excl and i.startswith(excl)))
     IA = {i: indicators(A[i]) for i in common}; IB = {i: indicators(B[i]) for i in common}
     print(f"{len(common)} instances; {labels[0]} vs {labels[1]}")
     print(f"| indicator | {labels[0]} | {labels[1]} | {labels[1]} better/worse | p |")

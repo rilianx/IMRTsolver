@@ -229,3 +229,47 @@ z no es admisible (D95 65.99).
 Lectura: GS baja fuertemente las dosis medias e intermedias de los órganos (lo que mide su criterio Dmean), a costa de la
 homogeneidad del PTV (queda justo en D95 = 72.2) y de un poco más de volumen de recto a dosis altas (V70-V75) en TRT.
 El GS actual no penaliza las dosis altas de los órganos; un criterio de alta dosis (p. ej. recto D2/V70) es la extensión natural.
+
+## Criterio de dosis alta en recto (GS+HD)
+
+Nuevo tipo de criterio `Dhigh x` (media del x% más caliente; versión suave de D x para cotas superiores) y prefijo `@`
+(el criterio cuenta solo cuando el plan es admisible, también en la función de búsqueda GS2). Límite RTOG 0415 /
+QUANTEC V75 < 15% del recto ⇔ D15 ≤ 75 Gy. Barrido en el banco de entrenamiento (`run_hd_sweep.sh`, 20 TRT × 2
+semillas, `indicator_table.py`; sin TRT004):
+
+| variante | no adm. | HI | V107 | R Dmean | R V70 | R V75 | B Dmean | B V80 |
+|---|---|---|---|---|---|---|---|---|
+| z | 0/32 | 0.114 | 0.02 | 41.06 | 16.57 | 6.71 | 37.79 | 0.10 |
+| GS | 0/32 | 0.124 | 0.00 | 38.54 | 19.19 | 9.84 | 34.81 | 0.10 |
+| Dhigh 0.125 (sin `@`, 40 corridas) | 17/40 | | | | | | | |
+| Dhigh 0.125 + `--rescue` (40 corridas) | 5/40 | | | | | | | |
+| `@Dhigh` 0.125 | 0/32 | 0.123 | 0.02 | 38.32 | 18.44 | 8.33 | 34.86 | 0.25 |
+| `@Dhigh` 0.25 | 0/32 | 0.123 | 0.15 | 38.46 | 18.30 | 7.61 | 35.01 | 0.29 |
+| **`@Dhigh` 0.5** | 0/32 | 0.128 | 0.61 | 38.14 | 17.69 | 6.78 | 35.20 | 0.74 |
+| `@Dhigh` 1.0 | 0/32 | 0.129 | 2.28 | 38.23 | 16.79 | 5.93 | 35.52 | 0.83 |
+| RTOG (recto V75, V70; vejiga V80), total 1.0 | 0/32 | 0.128 | 3.66 | 38.11 | 17.15 | 6.60 | 35.37 | 0.51 |
+
+Sin `@` el término de dosis alta compite con la cobertura del tumor en la zona de solapamiento y la búsqueda se estanca bajo
+D95 = 72.2. Elegida: `@Dhigh 15 1 0 75 0.5` (`eval_functions/hd/gs_*_rDhighA15_0.5.txt`): V75 al nivel de z con
+el menor costo en puntos calientes del PTV.
+
+Validación en conjuntos de prueba (`run_final_fm.sh`; `indicators_hd_*.csv`, `dvh_hd_*.png`):
+
+| | z | GS | GS+HD | GS+HD vs z (mejor/peor, p) |
+|---|---|---|---|---|
+| CERR recto V75 | 13.3 | 13.0 | 7.9 | 14/0, 1e-4 |
+| CERR recto Dmean | 51.8 | 39.4 | 40.0 | 14/0, 1e-4 |
+| CERR vejiga Dmean | 44.6 | 32.7 | 33.7 | 14/0, 1e-4 |
+| CERR PTV HI | 0.072 | 0.107 | 0.092 | 1/13, 2e-4 |
+| TRT* recto V75 | 6.98 | 10.27 | 6.98 | 22/18, 0.75 |
+| TRT* recto V70 | 16.85 | 18.89 | 17.50 | 21/19, 0.28 |
+| TRT* recto Dmean | 41.16 | 38.47 | 38.55 | 39/1, 9e-12 |
+| TRT* vejiga Dmean | 37.80 | 34.87 | 35.45 | 39/1, 4e-12 |
+| TRT* vejiga V80 | 0.18 | 0.14 | 0.72 | 11/17, 0.01 |
+| TRT* PTV V107 | 0.02 | 0.21 | 0.83 | 8/12, 0.015 |
+| tiempo TRT (s) | 2.5 | 5.1 | 6.9 | |
+
+TRT* = 40 instancias de prueba sin TRT004. GS+HD: 0 planes no admisibles (CERR 0/42, TRT 0/100). La desventaja de GS en
+dosis alta del recto desaparece (V70/V75 sin diferencia significativa con z en TRT, mejor en CERR) y se mantienen las ventajas
+en dosis medias (~2.5 Gy en TRT, ~11 Gy en CERR). Costos: algo más de vejiga V80 y de V107 del PTV (< 1%), y ~35% más de tiempo
+(el percentil del recto se recalcula en cada evaluación).
