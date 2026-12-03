@@ -437,3 +437,25 @@ y FMO + ILS con el mismo GS; 20 TRT × 2 semillas, `indicator_table.py --exclude
 
 Elegido w = 0.5 (`eval_functions/hd/gs_*_ptv_0.5.txt`): V107 1.4% (D2 ≤ 107% en promedio), HI cerca de z, y aún ~12 Gy menos
 de Dmean de recto. w = 1.0 no es monótono (peor que 0.5); pendiente de revisar.
+
+## Validación final: FMO + ILS con GS+HD+PTV (w = 0.5)
+
+`run_final_ptv.sh`: FMO (`--scores gs_oar_ptv_0.5`) → plan entregable → ILS (warm start, 3 semillas), vs ILS desde
+intensidad uniforme con el mismo GS; GS = `gs_oar_ptv_0.5` (`fmo_table.py`), TRT sin TRT004.
+
+| método | CERR GS | CERR t (s) | TRT GS | TRT t (s) |
+|---|---|---|---|---|
+| z (irace) | -0.022 | 2.7 | -0.071 | 2.4 |
+| ILS uniforme | -0.100 | 10.4 | -0.103 | 8.6 |
+| FMO continua (no entregable) | -0.160 | 297 | -0.132 | 163 |
+| FMO redondeada | -0.058 | 298 | +0.005 | 163 |
+| **FMO + ILS** | **-0.138** | 311 | **-0.124** | 173 |
+
+Todo admisible. FMO + ILS mejor que ILS uniforme en 14/14 (CERR) y 38/40 (TRT); en TRT empata con la FMO continua (30/10, p = 0.42).
+
+Indicadores vs z (`indicators_ptv_*.csv`, `dvh_ptv_*.png`):
+- CERR: recto Dmean 31.1 vs 51.8, V75 6.9 vs 13.3; vejiga Dmean 31.1 vs 44.6; PTV HI 0.06 vs 0.07, V107 0, D2 76.1 vs 78.3.
+- TRT: recto Dmean 28.5 vs 41.2 (40/0), V70 13.3 vs 16.9, V75 5.6 vs 7.0; vejiga Dmean 31.3 vs 37.8. Costo: PTV
+  V107 1.25 vs 0.02, HI 0.13 vs 0.11, Dmax 81.4 vs 80.6, vejiga V80 1.4 vs 0.2 (todo dentro de RTOG 0415 / ICRU 83 en promedio).
+- D95 queda justo en 72.2 (el GS no premia sobrecobertura); z cubre más (72.9-73.8).
+- Con TRT004 (no admisible para z en 20/100) los puntos calientes suben: V107 12.2 (FMO+ILS) vs 11.5 (ILS uniforme) vs 2.7 (z).
