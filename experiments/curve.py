@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Quality-time curve from the convergence files of campaigns.
 
-  python3 experiments/curve.py <campaign> [<campaign> ...] [--col N] [--csv out.csv] [--exclude INSTANCE_PREFIX] [--gs]
+  python3 experiments/curve.py <campaign>[@<fmo dir>] [<campaign> ...] [--col N] [--csv out.csv] [--exclude INSTANCE_PREFIX] [--gs]
 
 With the GS+HD evaluators (5 criteria) gs_oar is column 8: use --col 8 --gs.
 
@@ -12,22 +12,29 @@ and up to e evaluations (column 0); averaged over the seeds of each instance and
 import os, sys, glob, statistics as st
 
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
-TIMES = [0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60]
+TIMES = [0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 90, 120, 180, 240, 300, 400, 500, 600]
 COL = 7
 EXCLUDE = None  # instance prefix left out (e.g. TRT004)
 ADMISSIBLE_ONLY = True
 EVALS = [2500, 5000, 10000, 15000, 20000, 30000, 40000, 50000, 75000, 100000, 150000]
 
 def runs(name):
+    """name may be <campaign>@<fmo dir>: the CPU time of the FMO + rounding of each instance (json of
+    fmo_baseline.py, cpu_fmo + cpu_round) is added to the time of the search (the search starts from its plan)"""
+    import json
+    name, _, fmo = name.partition("@")
     out = {}
     for f in glob.glob(os.path.join(RES, name, "*.conv")):
         inst = os.path.basename(f).rsplit("-s", 1)[0]
         if EXCLUDE and inst.startswith(EXCLUDE): continue
+        off = 0.0
+        if fmo:
+            j = json.load(open(os.path.join(RES, fmo, inst + ".json"))); off = j["cpu_fmo"] + j["cpu_round"]
         pts = []
         lines = open(f).read().strip().split("\n")
         for l in lines[:-1]:  # the last line is the re-evaluated best plan
             v = l.split(";")
-            pts.append((int(v[0]), float(v[1]), float(v[COL])))
+            pts.append((int(v[0]), float(v[1]) + off, float(v[COL])))
         out.setdefault(inst, []).append(pts)
     return out
 

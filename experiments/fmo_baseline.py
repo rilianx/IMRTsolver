@@ -74,6 +74,7 @@ def solve_fmo(scores, mats, time_limit):
     A = sp.vstack(blocks).tocsc()
     c = np.concatenate([obj_x, cols_c]); lo = np.concatenate([np.zeros(nb), cols_lo]); up = np.concatenate([np.full(nb, MAXI), np.full(nvar - nb, inf)])
     h = highspy.Highs(); h.setOptionValue("output_flag", False); h.setOptionValue("time_limit", time_limit)
+    h.setOptionValue("threads", 1)    # single thread: the CPU time is comparable with the (single-thread) ILS
     lp = highspy.HighsLp(); lp.num_col_, lp.num_row_ = nvar, A.shape[0]
     lp.col_cost_, lp.col_lower_, lp.col_upper_ = c, lo, up
     lp.row_lower_, lp.row_upper_ = np.array(rl), np.array(ru)
@@ -146,11 +147,12 @@ def one(args):
     mats = LB.load(inst); P = mats[2]
     _, scores = G.load_scores(score_file)
     ev = lambda y: evaluate(scores, mats, y)
-    t0 = time.time(); x, status = solve_fmo(scores, mats, time_limit); t_fmo = time.time() - t0
+    t0 = time.time(); c0 = time.process_time(); x, status = solve_fmo(scores, mats, time_limit)
+    t_fmo = time.time() - t0; cpu_fmo = time.process_time() - c0
     angles, rows = station_rows(inst)
     offsets = np.cumsum([0] + [sum(len(r) for r in rs) for rs in rows])[:-1]
     assert offsets[-1] + sum(len(r) for r in rows[-1]) == P.shape[1]
-    t1 = time.time()
+    t1 = time.time(); c1 = time.process_time()
     lo, hi = 1.0, 1.0
     y = deliverable(x, rows, offsets, hi)
     while ev(y)["gs"] >= 0.5 and hi < 3.0:
@@ -160,12 +162,12 @@ def one(args):
             mid = (lo + hi) / 2; ym = deliverable(x, rows, offsets, mid)
             if ev(ym)["gs"] < 0.5: hi, y = mid, ym
             else: lo = mid
-    t_round = time.time() - t1
+    t_round = time.time() - t1; cpu_round = time.process_time() - c1
     with open(os.path.join(out_dir, name + ".plan"), "w") as f:
         for st in range(len(rows)):
             n = sum(len(r) for r in rows[st]); o = offsets[st]
             f.write(" ".join(str(int(v)) for v in y[o:o + n]) + "\n")
-    res = dict(instance=name, status=status, t_fmo=t_fmo, t_round=t_round, scale=hi,
+    res = dict(instance=name, status=status, t_fmo=t_fmo, t_round=t_round, cpu_fmo=cpu_fmo, cpu_round=cpu_round, scale=hi,
                fmo=ev(x), rounded=ev(y),
                levels=[int(len(np.unique(y[o:o + sum(len(r) for r in rows[s])][y[o:o + sum(len(r) for r in rows[s])] > 0])))
                        for s, o in enumerate(offsets)])
