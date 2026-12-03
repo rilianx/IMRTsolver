@@ -514,3 +514,23 @@ PTV 68 Gy y PTV 56 Gy (sin los vóxeles del PTV 68). Dosis × 182 (intensidad un
 TG119: 5 ángulos; cabeza y cuello: 65 GB, no descargado.
 
 Prueba (semilla 1, 100k): fixed 0-72-144-216-288 −0.358; BAO (pasos ±4°, ±10°) 72-158-212-294-356 −0.380.
+
+### Base "mejor equidistante" y segunda ronda (`run_bao_equi.sh`, `run_bao_v2.sh`)
+
+`bao_equi.py`: ILS desde intensidad uniforme en cada conjunto equidistante (14 en TRT/CERR; 12 en CORT, a = 0, 6, ..., 66)
+con 200k/n evaluaciones cada uno; se queda con el mejor. 2 semillas, 200k evaluaciones en total para todos:
+
+| variante | CERR | TRT001 | TRT002 | TRT003 | TRT004 | TRT005 | CORT | mejor/peor que fixed | que equi (6 TRT/CERR) |
+|---|---|---|---|---|---|---|---|---|---|
+| fixed (0-70-140-…; CORT 0-72-144-…) | -0.115 | -0.078 | -0.123 | -0.168 | -0.087 | -0.119 | -0.353 | | |
+| equi (mejor de 14/12) | -0.118 | -0.077 | -0.117 | -0.164 | -0.090 | -0.124 | -0.405 | 9/5 | |
+| BAO, perturba 2 haces | -0.136 | -0.092 | -0.142 | -0.237 | -0.240 | -0.208 | **-0.537** | 13/1 | 10/2 (p = 0.002) |
+| + fase final 30% | -0.131 | -0.103 | -0.116 | -0.236 | -0.236 | -0.196 | (= p2, bug) | 12/2 | 11/1 (p = 0.002) |
+
+- Elegir el mejor equidistante no gana nada en TRT/CERR (con 14k evaluaciones por conjunto se pierde lo que se gana
+  eligiendo); el ranking de 0-70-140-… entre los 14 va de 1° a 13° según paciente y semilla (ruido), salvo TRT004 (malo).
+  La ganancia de BAO viene de ángulos no equidistantes.
+- CORT: la rotación equidistante importa (mejor 36-108-… −0.42 vs 0-72-… −0.32 a igual presupuesto), y BAO llega a −0.52 y
+  −0.56 (54-188-212-324-356, 0-44-154-188-308).
+- La fase final no ayuda (6/12 vs sin ella). En CORT p2 y p2f son idénticos por un bug ya corregido (la primera búsqueda
+  local usaba todo el presupuesto); en TRT/CERR la primera búsqueda local termina antes, así que esos resultados valen.

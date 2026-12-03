@@ -9,12 +9,12 @@ import numpy as np
 d = sys.argv[1]; base = sys.argv[2] if len(sys.argv) > 2 else "fixed"
 R = defaultdict(dict)
 for f in glob.glob(os.path.join(d, "*.json")):
-    m = re.match(r"(.+)_(CERR|TRT\d+)_s(\d+)\.json", os.path.basename(f))
+    m = re.match(r"(.+)_(CERR|TRT\d+|CORTP)_s(\d+)\.json", os.path.basename(f))
     R[m.group(1)][m.group(2), int(m.group(3))] = json.load(open(f))
 confs = sorted(R, key=lambda c: (c != base, c)); pats = sorted({p for c in R for p, _ in R[c]})
 
 def at(r, b):
-    v = [e["value"] for e in r["log"] if e["evals"] <= b]
+    v = [e["value"] for e in r.get("log", []) if e["evals"] <= b]
     return min(v) if v else np.nan
 
 print("| config | " + " | ".join(pats) + " | mean | better/worse vs " + base + " | 50k | 100k | time (s) |")
@@ -24,7 +24,7 @@ for c in confs:
     common = [k for k in R[c] if k in R[base]]
     bw = sum(R[c][k]["value"] < R[base][k]["value"] for k in common), sum(R[c][k]["value"] > R[base][k]["value"] for k in common)
     print(f"| {c} | " + " | ".join(f"{v:.4f}" for v in row) + f" | {np.nanmean(row):.4f} | {bw[0]}/{bw[1]} | "
-          f"{np.mean([at(r, 50000) for r in R[c].values()]):.4f} | {np.mean([at(r, 100000) for r in R[c].values()]):.4f} | "
+          f"{np.nanmean([at(r, 50000) for r in R[c].values()]):.4f} | {np.nanmean([at(r, 100000) for r in R[c].values()]):.4f} | "
           f"{np.mean([r['time'] for r in R[c].values()]):.0f} |")
 print()
 for c in confs:

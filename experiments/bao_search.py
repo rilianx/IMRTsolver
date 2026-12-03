@@ -132,10 +132,10 @@ class Search:
         value, plan = self.run(angles, None, self.a.init_eval, self.a.seed)
         self.record("init", angles, value)
         best = (angles, value, plan)
-        angles, value, plan = self.local_search(angles, value, plan)
-        if value < best[1]: best = (angles, value, plan)
         budget = self.a.budget
         self.a.budget = int(budget * (1 - self.a.final))      # angle search budget
+        angles, value, plan = self.local_search(angles, value, plan)
+        if value < best[1]: best = (angles, value, plan)
         while self.evals < self.a.budget and not self.a.fixed:
             pa = self.perturb(best[0])
             v, p = self.run(pa, self.map_plan_multi(best[2], best[0], pa), self.a.neval, self.rng.randrange(1, 2 ** 30))
