@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plot of the quality-time curve of campaigns (uses experiments/curve.py).
 
-  python3 experiments/plot_curve.py out.png name1=label1 name2=label2 ... [--title T] [--exclude INSTANCE_PREFIX]
+  python3 experiments/plot_curve.py out.png name1=label1 name2=label2 ... [--title T] [--exclude INSTANCE_PREFIX] [--col N]
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -18,6 +18,8 @@ title = "CERR (14 instancias × 5 semillas): calidad vs tiempo"
 if "--title" in args: title = args[args.index("--title")+1]; args = [a for a in args if a not in ("--title", title)]
 if "--exclude" in args:
     curve.EXCLUDE = args[args.index("--exclude")+1]; args = [a for a in args if a not in ("--exclude", curve.EXCLUDE)]
+if "--col" in args:  # GS value column (only admissible values count): 7 = gs_oar, 8 = gs_oar with GS+HD
+    curve.COL = int(args[args.index("--col")+1]); args = [a for k, a in enumerate(args) if a != "--col" and (k == 0 or args[k-1] != "--col")]
 out = args[0]
 series = [a.split("=", 1) for a in args[1:]]
 fig, ax = plt.subplots(figsize=(7, 4.2), dpi=200)

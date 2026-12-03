@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Quality-time curve from the convergence files of campaigns.
 
-  python3 experiments/curve.py <campaign> [<campaign> ...] [--col N] [--csv out.csv] [--exclude INSTANCE_PREFIX]
+  python3 experiments/curve.py <campaign> [<campaign> ...] [--col N] [--csv out.csv] [--exclude INSTANCE_PREFIX] [--gs]
+
+With the GS+HD evaluators (5 criteria) gs_oar is column 8: use --col 8 --gs.
 
 For each run, best OF value (column N of the convergence file: 7 = gs_oar with two GS evaluators,
 3 = F with one GS evaluator) reached up to time t (CPU seconds of the search, column 1)
@@ -55,6 +57,8 @@ if __name__ == "__main__":
     if "--col" in args:
         COL = int(args[args.index("--col")+1]); ADMISSIBLE_ONLY = (COL == 7)
         args = [a for k,a in enumerate(args) if a != "--col" and (k==0 or args[k-1] != "--col")]
+    if "--gs" in args:  # the column is a GS value (only admissible values count), e.g. --col 8 with GS+HD
+        ADMISSIBLE_ONLY = True; args = [a for a in args if a != "--gs"]
     if "--exclude" in args:
         EXCLUDE = args[args.index("--exclude")+1]; args = [a for a in args if a not in ("--exclude", EXCLUDE)]
     if "--csv" in args: csv = args[args.index("--csv")+1]; args = [a for a in args if a not in ("--csv", csv)]

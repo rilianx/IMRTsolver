@@ -273,3 +273,23 @@ TRT* = 40 instancias de prueba sin TRT004. GS+HD: 0 planes no admisibles (CERR 0
 dosis alta del recto desaparece (V70/V75 sin diferencia significativa con z en TRT, mejor en CERR) y se mantienen las ventajas
 en dosis medias (~2.5 Gy en TRT, ~11 Gy en CERR). Costos: algo más de vejiga V80 y de V107 del PTV (< 1%), y ~35% más de tiempo
 (el percentil del recto se recalcula en cada evaluación).
+
+## Curva calidad-tiempo en TRT prueba: GS+HD vs z
+
+`run_curve_trt.sh` (50 TRT de prueba × 3 semillas, 50 000 evaluaciones; ambas campañas registran el objetivo GS+HD,
+columna 8), `python3 experiments/curve.py curve_trt_f curve_trt_gshd --col 8 --gs --exclude TRT004`; figura
+`curve_trt.png`, datos `curve_trt.csv`. Sin TRT004 (z nunca es admisible ahí). "-" mientras alguna corrida no es admisible.
+
+| tiempo (s) | z (irace) | GS+HD |
+|---|---|---|
+| 3 | -0.0589 | - |
+| 5 | -0.0609 | -0.0782 |
+| 10 | -0.0629 | -0.0842 |
+| 20 | -0.0640 | -0.0880 |
+| 30 | -0.0640 | -0.0890 |
+| 60 | -0.0640 | -0.0901 |
+
+A igual tiempo GS+HD es mejor en 36/40 instancias a 5 s (p = 1e-9), 39/40 a 10 s y 40/40 a 30 s (p = 2e-12). Primer plan
+admisible: mediana 1.3 s (z) y 2.2 s (GS+HD), máximo 2.8 y 4.4 s. z agota sus 50 000 evaluaciones en ~12-20 s y queda
+estancada en su propio óptimo local de F. Parte de la campaña GS+HD corrió con un proceso extra (HiGHS) compitiendo por las 4 CPU,
+así que sus tiempos son algo pesimistas.
