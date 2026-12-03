@@ -92,7 +92,9 @@ public:
   double climb_after=0.0; // ... only after this fraction of the budget
   bool ever_admissible=false; // an admissible plan was already reached (the climb is no longer needed)
   long rescues=0;
-  std::ofstream* trace=nullptr; // optional: one line per ILS iteration (--ils-trace)
+  std::ofstream* trace=nullptr;
+  string perturbation_type="mixed"; // mixed (random moves), merge (merge adjacent levels), flatten (one level per station)
+  void merge_levels(Station& s, int a, int b); // optional: one line per ILS iteration (--ils-trace)
 
   // best value found for each evaluator
   vector<double> best_evals;

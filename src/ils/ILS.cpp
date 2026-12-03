@@ -209,8 +209,36 @@ void ILS::record_evaluations(Plan& current_plan){
   }
 }
 
+/* merge the intensity levels a < b of a station: both take their mean intensity (weighted by the number of beamlets);
+ * the nested apertures stay nested (unimodal rows) and a level is freed for the local search */
+void ILS::merge_levels(Station& s, int a, int b){
+  int na = s.int2nb.count(a)? s.int2nb[a] : 0, nb = s.int2nb.count(b)? s.int2nb[b] : 0;
+  if(na + nb == 0) return;
+  int t = (int) std::lround((double) (a*na + b*nb) / (na + nb));
+  if(a == 0) t = (t == 0)? 0 : b;            // the closed beamlets stay closed
+  for (int i=0; i<s.I.nb_rows(); i++)
+    for (int j=0; j<s.I.nb_cols(); j++)
+      if(s.I(i,j) == a || s.I(i,j) == b) s.change_intensity(i, j, t);
+}
+
 void ILS::perturbation(Plan& current_plan, int perturbation_size, bool verbose) {
-  if(verbose) cout << "perturbation" << endl;
+  if(verbose) cout << "perturbation (" << perturbation_type << ")" << endl;
+  if(perturbation_type == "merge" || perturbation_type == "flatten"){
+    int nst = current_plan.get_stations().size();
+    for (int k=0; k<perturbation_size; k++) {
+      Station* s = current_plan.get_station(rand() % nst);
+      vector<int> lv;
+      for(auto& p : s->int2nb) if(p.first > 0 && p.second > 0) lv.push_back(p.first);
+      if(perturbation_type == "flatten"){
+        while(lv.size() >= 2){ merge_levels(*s, lv[0], lv[1]); lv.clear();
+          for(auto& p : s->int2nb) if(p.first > 0 && p.second > 0) lv.push_back(p.first); }
+      } else if(lv.size() >= 2){
+        int i = rand() % (lv.size()-1);
+        merge_levels(*s, lv[i], lv[i+1]);
+      }
+    }
+    return;
+  }
   for (int i=0; i < perturbation_size; i++) {
     vector <NeighborMove> neighborhood = getNeighborhood(current_plan, NeighborhoodType::mixed);
     NeighborMove move = neighborhood[i];

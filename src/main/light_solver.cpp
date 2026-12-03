@@ -185,6 +185,9 @@ int main(int argc, char** argv){
     "Prop. of elements of each neighbourhood (1.0 by default)", {"pr-neigh"});
 
   args::Group perargs (parser, "Perturbation:");
+  args::ValueFlag<string> _perturbation_type (perargs, "string",
+    "Perturbation: mixed (random moves, default), merge (merge two adjacent levels of a random station, size times), "
+    "flatten (a random station gets a single level, size times)", {"perturbation-type"});
   args::ValueFlag<int> _perturbation_size (perargs, "int",
     "Perturbation size  (" + to_string(perturbation_size)+")", {"perturbation-size"});
 
@@ -399,6 +402,7 @@ int main(int argc, char** argv){
   for(auto n:neighborhoods)
     if(n == NeighborhoodType::swap && !_targeted){ cerr << "the swap neighborhood needs --targeted" << endl; return 1; }
   if(_swap_cand) ils.set_swap_candidates(_swap_cand.Get());
+  if(_perturbation_type) ils.perturbation_type = _perturbation_type.Get();
   ofstream trace_stream;
   if(_ils_trace){ trace_stream.open(_ils_trace.Get()); ils.trace = &trace_stream; }
   ils.iteratedLocalSearch(P, maxeval, neighborhoods, pr_neigh, perturbation_size,
