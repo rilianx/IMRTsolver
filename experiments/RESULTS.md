@@ -190,3 +190,42 @@ Confirmación en las 50 TRT de prueba (5 semillas), no usadas para elegir estas 
 
 La configuración final elimina los planes no admisibles con un costo de ~2% en gs_oar (~0.3 Gy por órgano): el rescate se
 activa también en corridas que habrían alcanzado la admisibilidad después de la mitad del presupuesto.
+
+## Indicadores clínicos y DVH: GS final vs z (irace)
+
+`experiments/run_final_fm.sh` (CERR semillas 1-3, TRT prueba semillas 1-2, guardando la dosis del mejor plan) y
+`experiments/indicators.py` (mediana por instancia; Wilcoxon pareado; "mejores/peores" = instancias donde GS es mejor/peor).
+Tablas completas: `indicators_cerr.csv`, `indicators_trt.csv`; DVH promedio con banda 10-90: `dvh_cerr.png`, `dvh_trt.png`.
+
+CERR (14 instancias):
+
+| indicador | z | GS | GS mejor/peor | p |
+|---|---|---|---|---|
+| PTV D98 | 72.8 | 69.8 | 0/14 | 1e-4 |
+| PTV HI | 0.072 | 0.107 | 0/14 | 1e-4 |
+| PTV V95% | 98.9 | 95.0 | 0/14 | 1e-4 |
+| Recto Dmean | 51.8 | 39.4 | 14/0 | 1e-4 |
+| Recto V50 | 66.7 | 38.4 | 14/0 | 1e-4 |
+| Recto V75 | 13.3 | 13.0 | 8/6 | 0.43 |
+| Vejiga Dmean | 44.6 | 32.7 | 14/0 | 1e-4 |
+| Vejiga V80 | 0.00 | 0.41 | 1/11 | 0.003 |
+
+TRT prueba (50 instancias, incluye TRT004 donde z no es admisible):
+
+| indicador | z | GS | GS mejor/peor | p |
+|---|---|---|---|---|
+| PTV HI | 0.142 | 0.161 | 5/45 | 1e-12 |
+| PTV V107% | 2.7 | 12.2 | 12/11 | 0.07 |
+| Recto Dmean | 38.8 | 35.9 | 49/1 | 2e-14 |
+| Recto V50 | 45.6 | 38.0 | 50/0 | 2e-15 |
+| Recto V70 | 16.0 | 17.3 | 18/32 | 0.003 |
+| Recto V75 | 7.0 | 9.9 | 9/41 | 1e-8 |
+| Vejiga Dmean | 32.4 | 30.2 | 40/10 | 8e-8 |
+
+Sin TRT004 (40 instancias con ambos admisibles en las 5 TRT): recto V70 18.9 vs 16.9% (GS 10/30), V75 10.3 vs 7.0% (6/34),
+PTV V107% 0.21 vs 0.02%, HI 0.13 vs 0.11. En TRT004 GS es admisible (D95 72.21) pero con V107% = 59.9% (puntos calientes);
+z no es admisible (D95 65.99).
+
+Lectura: GS baja fuertemente las dosis medias e intermedias de los órganos (lo que mide su criterio Dmean), a costa de la
+homogeneidad del PTV (queda justo en D95 = 72.2) y de un poco más de volumen de recto a dosis altas (V70-V75) en TRT.
+El GS actual no penaliza las dosis altas de los órganos; un criterio de alta dosis (p. ej. recto D2/V70) es la extensión natural.
