@@ -511,3 +511,18 @@ una estructura mejor en ~400-800 evaluaciones; aplanar o fusionar mucho empeora 
 Con 20k evaluaciones el inicio FMO gana en 15/16 instancias; el mejor de los dos inicios apenas mejora (−0.1285 vs −0.1281).
 Conclusión: la brecha (continuo −0.12 vs entregable −0.09) es de la discretización (≤5 niveles, filas unimodales), no
 de escapar de un óptimo local con movimientos locales.
+
+## Multiarranque desde la FMO (`multistart.py`, banco 16 TRT, 20k evaluaciones ILS en total)
+
+| brazo | GS medio | mejor/peor que 1 ILS | p |
+|---|---|---|---|
+| 1 ILS de 20k desde la FMO | -0.1281 | | |
+| 4 ILS de 5k, misma FMO, distintas semillas | -0.1257 | 4/12 | 0.12 |
+| 4 ILS de 5k desde redondeos de FMO × exp(0.1 N) | -0.1251 | 3/13 | 0.02 |
+| idem 4 × 2.5k y el mejor sigue 10k | -0.1271 | 6/10 | 0.43 |
+| 4 ILS de 5k, ruido 0.3 | -0.1175 | 0/16 | 3e-05 |
+| idem 4 × 2.5k + 10k, ruido 0.3 | -0.1226 | 1/15 | 6e-05 |
+
+Hay diversidad (rango entre las 4 corridas: 0.008 con semillas, 0.013 con ruido 0.1, 0.018 con ruido 0.3), pero
+perturbar la fluencia empeora el punto de partida (GS del redondeo: −0.05 sin ruido, +0.03 con 0.1, +0.16 con 0.3) y
+con 20k evaluaciones repartir el presupuesto cuesta más de lo que da la diversidad: una ILS larga gana.
