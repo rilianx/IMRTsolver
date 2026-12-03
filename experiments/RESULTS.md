@@ -459,3 +459,25 @@ Indicadores vs z (`indicators_ptv_*.csv`, `dvh_ptv_*.png`):
   V107 1.25 vs 0.02, HI 0.13 vs 0.11, Dmax 81.4 vs 80.6, vejiga V80 1.4 vs 0.2 (todo dentro de RTOG 0415 / ICRU 83 en promedio).
 - D95 queda justo en 72.2 (el GS no premia sobrecobertura); z cubre más (72.9-73.8).
 - Con TRT004 (no admisible para z en 20/100) los puntos calientes suben: V107 12.2 (FMO+ILS) vs 11.5 (ILS uniforme) vs 2.7 (z).
+
+# Rama ils-escape: escapar de óptimos locales
+
+## Diagnóstico (`--ils-trace`, `ils_trace.py`)
+
+ILS GS+HD+PTV con 100k evaluaciones (10× lo usual), 10 instancias del banco TRT, semilla 1, desde intensidad uniforme
+y desde la FMO redondeada. Mediana sobre corridas:
+
+| inicio | iteraciones ILS | % perturbaciones que mejoran | última mejora (% presupuesto) | OF@10% | OF@25% | OF@50% | OF@100% |
+|---|---|---|---|---|---|---|---|
+| uniforme | 173 | 17 | 97 | -0.072 | -0.086 | -0.094 | -0.100 |
+| FMO | 188 | 11 | 92 | -0.096 | -0.098 | -0.100 | -0.102 |
+
+- Cada búsqueda local tras una perturbación usa ~460 evaluaciones; solo 1 de cada 6-9 mejora, y las mejoras después
+  del 30% del presupuesto son de ~0.001 por cada 10k evaluaciones (avance a paso de tortuga, no detención total).
+- El punto de partida decide la cuenca y 10× presupuesto no cierra la brecha: TRT001_00 −0.085 (uniforme) vs −0.101
+  (FMO), TRT001_03 −0.080 vs −0.097, TRT003_03 −0.174 vs −0.189; pero en TRT002_03 y TRT002_10 gana el uniforme
+  (−0.112 vs −0.101, −0.107 vs −0.102). Ningún inicio domina: el ILS no pasa de una cuenca a otra.
+- TRT003 desde uniforme no mejora nada después de 40k evaluaciones.
+
+Banco de óptimos locales para probar escapes: `results/lo_bank/{uni,fmo}_<inst>.plan` (ILS 20k evaluaciones,
+semilla 1, 16 instancias del banco sin TRT004; `--output-plan`, se recargan con `--initial-plan`).
