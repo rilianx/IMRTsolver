@@ -229,6 +229,8 @@ int main(int argc, char** argv){
   args::ValueFlag<string> _initial_plan (io_opt, "string",
     "File with the initial intensities: one line per station (in the order of the angles) with the integer intensity "
     "of each beamlet of the angle, in beamlet order (e.g. a rounded fluence map optimization solution)", {"initial-plan"});
+  args::ValueFlag<string> _output_plan (io_opt, "string",
+    "File to output the intensities of the best plan (same format as --initial-plan)", {"output-plan"});
   args::ValueFlag<string> _ils_trace (io_opt, "string",
     "File to output one line per ILS iteration (local search result after each perturbation)", {"ils-trace"});
   args::Flag _verbose (io_opt, "bool", "Verbose", {"verbose"});
@@ -418,6 +420,15 @@ int main(int argc, char** argv){
     for(auto ev:evaluators)
       output_stream << ev->get_evaluation() << ";";
     output_stream << endl;
+  }
+
+  if(_output_plan) {
+    ofstream out(_output_plan.Get());
+    for(Station* s : best.get_stations()){
+      bool first = true;
+      for(auto& bp : s->beam2pos){ out << (first? "" : " ") << s->getIntensity(bp.first); first = false; }
+      out << endl;
+    }
   }
 
   if(_fm_output) {
