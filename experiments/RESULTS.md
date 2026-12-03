@@ -421,3 +421,19 @@ V107% 17.0 vs 0.02 (0/37), D2 83.5 vs 79.0, HI 0.18 vs 0.11, y vejiga V80 5.4 vs
 aparece (V107 = 0, HI 0.08 vs 0.07). El GS solo controla el PTV con el Dmax (peso 0.25, lineal): con un optimizador fuerte
 el objetivo cambia homogeneidad del PTV por dosis en órganos. Falta un criterio de puntos calientes del PTV
 (p. ej. D2 ≤ 107% = 81.3 Gy, ICRU 83).
+
+## Criterio de puntos calientes del PTV (FMO + ILS, banco de entrenamiento)
+
+`run_ptv_sweep.sh`: GS+HD + `@Dhigh 2 2 0 81.32 w` (media del 2% más caliente del PTV ≤ 107% de 76 Gy, ICRU 83), FMO
+y FMO + ILS con el mismo GS; 20 TRT × 2 semillas, `indicator_table.py --exclude TRT004`:
+
+| variante | no adm. | HI | V107 | R Dmean | R V70 | R V75 | B Dmean | B V80 |
+|---|---|---|---|---|---|---|---|---|
+| FMO + ILS, GS+HD | 0/32 | 0.180 | 15.73 | 26.09 | 11.15 | 5.11 | 30.53 | 5.18 |
+| + PTV w = 0.25 | 0/32 | 0.144 | 5.50 | 27.71 | 12.37 | 5.06 | 31.06 | 2.39 |
+| **+ PTV w = 0.5** | 0/32 | 0.127 | 1.42 | 28.88 | 13.39 | 5.58 | 31.41 | 1.18 |
+| + PTV w = 1.0 | 0/32 | 0.148 | 8.61 | 28.75 | 13.76 | 7.39 | 31.26 | 2.90 |
+| z (irace) | 0/32 | 0.114 | 0.02 | 41.06 | 16.57 | 6.71 | 37.79 | 0.10 |
+
+Elegido w = 0.5 (`eval_functions/hd/gs_*_ptv_0.5.txt`): V107 1.4% (D2 ≤ 107% en promedio), HI cerca de z, y aún ~12 Gy menos
+de Dmean de recto. w = 1.0 no es monótono (peor que 0.5); pendiente de revisar.
