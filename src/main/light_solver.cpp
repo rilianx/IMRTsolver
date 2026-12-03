@@ -229,6 +229,8 @@ int main(int argc, char** argv){
   args::ValueFlag<string> _initial_plan (io_opt, "string",
     "File with the initial intensities: one line per station (in the order of the angles) with the integer intensity "
     "of each beamlet of the angle, in beamlet order (e.g. a rounded fluence map optimization solution)", {"initial-plan"});
+  args::ValueFlag<string> _output_plan (io_opt, "string",
+    "File to output the intensities of the best plan (same format as --initial-plan)", {"output-plan"});
   args::Flag _verbose (io_opt, "bool", "Verbose", {"verbose"});
   args::Flag _build_cache (io_opt, "bool",
     "Only read the instance (creating the binary cache of its deposition files) and exit", {"build-cache"});
@@ -421,6 +423,18 @@ int main(int argc, char** argv){
     for(auto& organ : fm.getFM()){
       for(double d : organ) output_fm_stream << d << ",";
       output_fm_stream << endl;
+    }
+  }
+
+  if(_output_plan) {
+    ofstream out(_output_plan.Get().c_str(), ios::out);
+    for(Station* s : best.get_stations()){
+      bool first = true;
+      for(auto& bp : s->beam2pos){
+        out << (first? "" : " ") << (int) s->I(bp.second.first, bp.second.second);
+        first = false;
+      }
+      out << endl;
     }
   }
 

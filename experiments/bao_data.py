@@ -11,11 +11,12 @@ the voxels that are missing in some sets receive high doses (they are not zero-d
 the voxels present in all 14 sets (intersection).
 
   python3 experiments/bao_data.py build <patient>                  # per-angle matrices -> data/BAO/<patient>.npz
+  python3 experiments/bao_data.py angles <patient>                 # per-angle solver files -> data/BAO/<patient>/
   python3 experiments/bao_data.py instance <patient> <a1> <a2> ... # -> data/BAO/<patient>_bao_<a1>-...txt
 patient: TRT001..TRT005 or CERR.
-The instance has stub .dat files and solver caches (.dat.bin) stamped with them, so the solver reads the caches.
+The instance lists one stub .dat file per organ and angle; the solver reads their caches (.dat.bin, stamped with the stubs).
 """
-import os, sys, glob, struct, re
+import os, sys, glob, struct, re, threading
 import numpy as np, scipy.sparse as sp
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lower_bound import read_cache
@@ -103,24 +104,43 @@ def write_cache(path, src, M, angles, nb):
                 f.write(struct.pack("<i", e - s)); f.write(rec.tobytes())
             c += nb[a]
 
+ORGANS = ("BLADDER", "RECTUM", "PTV")
+
+def angle_file(patient, o, a):
+    """per-angle deposition file of the solver (stub + cache): data/BAO/<patient>/<a>-DDM_<organ>.dat; the solver
+    takes the angle from the numbers of the path and merges the files of the same organ (same voxels: intersection)"""
+    return os.path.join(OUT, patient, f"{a}-DDM_{ORGANS[o]}.dat")
+
+def angle_files(patient, data=None):
+    """write the per-angle files of every angle (once)"""
+    nb = nbeamlets(patient)
+    for a in ANGLES:
+        for o in range(3):
+            dat = angle_file(patient, o, a)
+            if os.path.exists(dat + ".bin"): continue
+            data = data or AngleData(patient)
+            os.makedirs(os.path.dirname(dat), exist_ok=True)
+            open(dat, "w").write(f"stub: the solver reads the cache {os.path.basename(dat)}.bin (bao_data.py)\n")
+            write_cache(dat + ".bin", dat, data.mat(o, a), [a], nb)
+
 def instance(patient, angles, data=None):
-    """write an instance of the solver for the angles; returns its path (relative to the repository)"""
-    data = data or AngleData(patient); nb = nbeamlets(patient)
-    tag = "-".join(map(str, angles)); name = ("equidist" if patient == "CERR" else patient) + "_bao_" + tag
-    os.makedirs(OUT, exist_ok=True)
-    files = []
-    for o, organ in enumerate(("BLADDER", "RECTUM", "PTV")):
-        dat = os.path.join(OUT, f"{name}-DDM_{organ}.dat")
-        if not os.path.exists(dat + ".bin"):
-            open(dat, "w").write("stub: the solver reads the cache " + os.path.basename(dat) + ".bin (bao_data.py)\n")
-            write_cache(dat + ".bin", dat, data.mats(angles)[o], angles, nb)
-        files.append(os.path.relpath(dat, ROOT))
+    """write an instance of the solver for the angles (it lists the per-angle files); returns its path (relative to
+    the repository)"""
+    angle_files(patient, data)
+    angles = sorted(angles)
+    name = ("equidist" if patient == "CERR" else patient) + "_bao_" + "-".join(map(str, angles))
     inst = os.path.join(OUT, name + ".txt")
-    open(inst, "w").write(" ".join(map(str, angles)) + "\n" + "\n".join(files) + "\n")
+    files = [os.path.relpath(angle_file(patient, o, a), ROOT) for o in range(3) for a in angles]
+    text = " ".join(map(str, angles)) + "\n" + "\n".join(files) + "\n"
+    if not os.path.exists(inst) or open(inst).read() != text:   # atomic: instances are written by parallel runs
+        tmp = f"{inst}.{os.getpid()}.{threading.get_ident()}"
+        open(tmp, "w").write(text); os.replace(tmp, inst)
     return os.path.relpath(inst, ROOT)
 
 if __name__ == "__main__":
     if sys.argv[1] == "build":
         for p in sys.argv[2:]: build(p)
+    elif sys.argv[1] == "angles":
+        for p in sys.argv[2:]: angle_files(p)
     elif sys.argv[1] == "instance":
         print(instance(sys.argv[2], [int(a) for a in sys.argv[3:]]))
