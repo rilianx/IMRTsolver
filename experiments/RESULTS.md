@@ -526,3 +526,15 @@ de escapar de un óptimo local con movimientos locales.
 Hay diversidad (rango entre las 4 corridas: 0.008 con semillas, 0.013 con ruido 0.1, 0.018 con ruido 0.3), pero
 perturbar la fluencia empeora el punto de partida (GS del redondeo: −0.05 sin ruido, +0.03 con 0.1, +0.16 con 0.3) y
 con 20k evaluaciones repartir el presupuesto cuesta más de lo que da la diversidad: una ILS larga gana.
+
+Con 80k evaluaciones en total (mismo banco):
+
+| brazo | GS medio | mejor/peor que 1 ILS | p |
+|---|---|---|---|
+| 1 ILS de 80k desde la FMO | -0.1349 | | |
+| 4 ILS de 20k, distintas semillas | -0.1321 | 4/12 | 0.02 |
+| 4 ILS de 20k desde FMO × exp(0.1 N) | -0.1327 | 6/10 | 0.16 |
+| 4 × 10k con ruido 0.1 y el mejor sigue 40k | -0.1366 | 9/7 | 0.18 |
+
+(1 ILS de 20k: −0.1281.) La ILS sigue mejorando con más presupuesto (−0.128 → −0.135 de 20k a 80k); repartirlo en
+corridas independientes no conviene, y la variante con intensificación empata (diferencia no significativa).
