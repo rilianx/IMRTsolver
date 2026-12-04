@@ -547,3 +547,17 @@ las evaluaciones usan todos los vóxeles. Luego ILS 50 000 evaluaciones, 3 semil
 
 Con 25% la FMO es ≈ 15× más rápida y el GS final no difiere significativamente (Wilcoxon pareado: CERR +0.0007, p = 0.50; TRT +0.0012, p = 0.16). La FMO continua con muestra suele no cumplir D95 con
 todos los vóxeles; el redondeo lo corrige con un escalamiento algo mayor.
+
+## Reinicios con FMO rápida (`run_restarts.sh`, `restart_table.py`)
+
+FMO 10% de vóxeles, semilla de ILS 1, 50 000 evaluaciones de ILS en total. A = 1 FMO + ILS 50 000; B = mejor de 4
+(FMO con muestra distinta + ILS 12 500); C = 4 × (FMO + ILS 2 500), la mejor sigue con ILS 40 000. Tiempo = FMOs + ILS.
+
+| grupo | A | B | C | C mejor que A | p (C vs A) |
+|---|---|---|---|---|---|
+| CERR (14) | −0.1367 (68 s) | −0.1366 (86 s) | **−0.1424** (83 s) | 10/14 | 0.025 |
+| TRT (40) | −0.1291 (54 s) | −0.1266 (65 s) | **−0.1314** (65 s) | 25/40 | 0.041 |
+| TRT002 | −0.1068 | −0.1034 | −0.1069 | 5/10 | 0.92 |
+
+B (repartir el presupuesto) empeora; C (elegir el arranque con un ILS corto y seguir uno largo) mejora: en CERR iguala
+a la FMO completa (−0.142) en 83 s en vez de ~400 s. No arregla TRT002.
