@@ -531,3 +531,19 @@ GS final al terminar FMO+ILS (media de 3 semillas) vs ILS uniforme largo al mism
   el plan redondeado es malo (GS > 0 en 7/10).
 - TRT003 (FMO ≈ 30 s): FMO+ILS gana 9/10 (≈ −0.179 vs −0.168).
 - TRT005 (FMO ≈ 140 s): FMO+ILS gana 10/10 (≈ −0.150 vs −0.121).
+
+## FMO con muestreo de vóxeles (`run_fmo_sample.sh`, `fmo_sample_table.py`)
+
+El LP se resuelve con una fracción aleatoria (semilla fija) de los vóxeles de cada estructura; el redondeo y todas
+las evaluaciones usan todos los vóxeles. Luego ILS 50 000 evaluaciones, 3 semillas. GS final (tiempo de CPU de la FMO):
+
+| | completa | 25% | 10% | 5% |
+|---|---|---|---|---|
+| CERR | −0.142 (338 s) | −0.142 (23 s) | −0.138 (5 s) | −0.141 (2 s) |
+| TRT001 | −0.094 (212 s) | −0.092 (15 s) | −0.088 (4 s) | −0.088 (1.5 s) |
+| TRT002 | −0.107 (366 s) | −0.107 (26 s) | −0.106 (7 s) | −0.102 (2.4 s) |
+| TRT003 | −0.179 (31 s) | −0.178 (4 s) | −0.175 (1 s) | −0.167 (0.5 s) |
+| TRT005 | −0.151 (140 s) | −0.150 (11 s) | −0.145 (3 s) | −0.139 (1 s) |
+
+Con 25% la FMO es ≈ 15× más rápida y el GS final casi igual. La FMO continua con muestra suele no cumplir D95 con
+todos los vóxeles; el redondeo lo corrige con un escalamiento algo mayor.
