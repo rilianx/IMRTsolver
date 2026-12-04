@@ -522,3 +522,12 @@ partida, no del tiempo. Figuras `curve_final_{cerr,trt}.png` (z, ILS uniforme la
   (sd ≈ 0.033) es mayor que la diferencia entre métodos, así que las bandas se traslapan; la comparación es pareada:
   al tiempo FMO + 60 s, FMO+ILS − ILS uniforme = −0.0105 ± 0.0044 (IC 95%), gana en 30/40 instancias (TRT) y
   −0.0182 ± 0.0022, 14/14 (CERR). TRT de prueba sin TRT004 = 40 instancias.
+
+### Curvas por instancia (TRT, `plot_curve_instances.py` → `curve_instances_trt.png`)
+
+GS final al terminar FMO+ILS (media de 3 semillas) vs ILS uniforme largo al mismo tiempo total, por paciente:
+- TRT001 (FMO ≈ 210 s): FMO+ILS gana 10/10 (≈ −0.095 vs −0.082).
+- TRT002 (FMO ≈ 370 s): **ILS uniforme gana 8/10** (≈ −0.117 vs −0.107). FMO+ILS se estanca en un óptimo peor;
+  el plan redondeado es malo (GS > 0 en 7/10).
+- TRT003 (FMO ≈ 30 s): FMO+ILS gana 9/10 (≈ −0.179 vs −0.168).
+- TRT005 (FMO ≈ 140 s): FMO+ILS gana 10/10 (≈ −0.150 vs −0.121).
