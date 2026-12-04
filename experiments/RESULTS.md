@@ -518,3 +518,7 @@ El ILS uniforme se estanca (≈ +0.008 entre 60 y 800 s) muy por encima de FMO+I
 partida, no del tiempo. Figuras `curve_final_{cerr,trt}.png` (z, ILS uniforme largo, FMO+ILS con la FMO).
 - En las figuras, la curva FMO+ILS es la curva del ILS desplazada por el tiempo medio de la FMO (`curve.mean_offset`):
   así se ven todos los puntos. Con desplazamiento por instancia solo hay valor promedio cuando todas terminaron su FMO.
+- Bandas (`plot_curve.py --band`): IC 95% de la media sobre instancias. En TRT la dispersión entre instancias
+  (sd ≈ 0.033) es mayor que la diferencia entre métodos, así que las bandas se traslapan; la comparación es pareada:
+  al tiempo FMO + 60 s, FMO+ILS − ILS uniforme = −0.0105 ± 0.0044 (IC 95%), gana en 30/40 instancias (TRT) y
+  −0.0182 ± 0.0022, 14/14 (CERR). TRT de prueba sin TRT004 = 40 instancias.

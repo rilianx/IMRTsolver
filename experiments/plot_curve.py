@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plot of the quality-time curve of campaigns (uses experiments/curve.py).
 
-  python3 experiments/plot_curve.py out.png name1=label1 name2=label2 ... [--title T] [--exclude INSTANCE_PREFIX] [--col N] [--xlog] [--xlabel L]
+  python3 experiments/plot_curve.py out.png name1=label1 name2=label2 ... [--title T] [--exclude INSTANCE_PREFIX] [--col N] [--xlog] [--xlabel L] [--band]
 
   name may be <campaign>@<fmo dir> (adds the FMO CPU time, see curve.py).
 """
@@ -25,6 +25,7 @@ if "--col" in args:  # GS value column (only admissible values count): 7 = gs_oa
 xlog = "--xlog" in args; args = [a for a in args if a != "--xlog"]
 xlabel = "Tiempo de CPU de la búsqueda (s)"
 if "--xlabel" in args: xlabel = args[args.index("--xlabel")+1]; args = [a for a in args if a not in ("--xlabel", xlabel)]
+band = "--band" in args; args = [a for a in args if a != "--band"]
 out = args[0]
 series = [a.split("=", 1) for a in args[1:]]
 fig, ax = plt.subplots(figsize=(7, 4.2), dpi=200)
@@ -41,6 +42,13 @@ for i, (name, label) in enumerate(series):
     pts = [(t + off, v) for t, v in curve.curve(name, 1, times) if v is not None and t <= end * 1.05]
     xs, ys = zip(*pts)
     ax.plot(xs, ys, color=COLORS[i], linewidth=2, marker="o", markersize=4, label=label)
+    if band:  # 95% confidence interval of the mean over the instances (mean over seeds per instance)
+        import statistics as st
+        lo_, hi_ = [], []
+        for t in [x - off for x in xs]:
+            v = [st.mean(curve.best_until(p, 1, t) for p in rs) for rs in R.values()]
+            h = 1.96 * st.stdev(v) / len(v) ** 0.5; m = st.mean(v); lo_.append(m - h); hi_.append(m + h)
+        ax.fill_between(xs, lo_, hi_, color=COLORS[i], alpha=0.18, linewidth=0)
 ax.set_xlabel(xlabel, color=TEXT, fontsize=9)
 ax.set_ylabel("GS promedio (menor es mejor)", color=TEXT, fontsize=9)
 ax.set_title(title, color=TEXT, fontsize=10, loc="left")
