@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convex baseline: fluence map optimization (FMO) of the GS+HD criteria + conversion to a deliverable plan.
 
-  python3 experiments/fmo_baseline.py <instances.txt> <out_dir> [-j N] [--time-limit S] [--scores gs_oar_file] [--sample F [--sample-seed S] [--ptv-full]] [--unimodal]
+  python3 experiments/fmo_baseline.py <instances.txt> <out_dir> [-j N] [--time-limit S] [--scores gs_oar_file] [--sample F [--sample-seed S] [--ptv-full]] [--unimodal [--augment F]]
 
 1. FMO (LP, HiGHS): continuous fluences 0 <= x <= 28, objective = the GS (score file, default GS+HD) of an
    admissible plan, with the tumor coverage as the classical convex restriction of Romeijn et al. (2006): the mean dose of the 5%
@@ -147,15 +147,20 @@ def deliverable(x, rows_per_station, offsets, scale):
         y[o:o + len(z)] = quantize(z)
     return y
 
-def sampled(mats, frac, seed=0):
-    """random subset (fraction frac, fixed seed) of the voxels (rows) of each structure: the LP is solved on it, the
-    rounding and every evaluation use all the voxels"""
-    if frac >= 1: return mats
+def sample_rows(mats, frac, seed=0):
+    """indices of a random subset (fraction frac, fixed seed) of the voxels (rows) of each structure"""
+    if frac >= 1: return [np.arange(M.shape[0]) for M in mats]
     rng = np.random.default_rng(seed)
-    return [M[np.sort(rng.choice(M.shape[0], max(1, round(frac * M.shape[0])), replace=False))] for M in mats]
+    return [np.sort(rng.choice(M.shape[0], max(1, round(frac * M.shape[0])), replace=False)) for M in mats]
+
+def sampled(mats, frac, seed=0):
+    """random subset of the voxels of each structure: the LP is solved on it, the rounding and every evaluation use
+    all the voxels"""
+    if frac >= 1: return mats
+    return [M[r] for M, r in zip(mats, sample_rows(mats, frac, seed))]
 
 def one(args):
-    inst, out_dir, time_limit, score_file, sample, sample_seed, ptv_full, unimodal_fmo = args
+    inst, out_dir, time_limit, score_file, sample, sample_seed, ptv_full, unimodal_fmo, augment = args
     name = os.path.basename(inst)[:-4]
     mats = LB.load(inst); P = mats[2]
     _, scores = G.load_scores(score_file)
@@ -172,6 +177,10 @@ def one(args):
             for r in rs:
                 idx = offsets[s_] + np.array(r); m = int(np.argmax(unimodal(np.minimum(x[idx], MAXI))))
                 order += [(idx[j], idx[j + 1]) for j in range(m)] + [(idx[j + 1], idx[j]) for j in range(m, len(idx) - 1)]
+        if augment > 0:  # add the hottest and coldest PTV voxels of the first solution (all voxels) to the sample
+            d = mats[2] @ x; k = int(augment * len(d)); hot = np.argsort(d)
+            keep = np.unique(np.concatenate([hot[:k], hot[-k:], sample_rows(mats, sample, sample_seed)[2]]))
+            lp_mats = lp_mats[:2] + [mats[2][keep]]
         x, status = solve_fmo(scores, lp_mats, time_limit, order=order)
     t_fmo = time.time() - t0; cpu_fmo = time.process_time() - c0
     assert offsets[-1] + sum(len(r) for r in rows[-1]) == P.shape[1]
@@ -207,9 +216,11 @@ if __name__ == "__main__":
     ap.add_argument("--sample", type=float, default=1.0, help="fraction of the voxels of each structure in the LP")
     ap.add_argument("--sample-seed", type=int, default=0, help="seed of the voxel sample")
     ap.add_argument("--ptv-full", action="store_true", help="sample only the organs at risk (every PTV voxel in the LP)")
+    ap.add_argument("--augment", type=float, default=0.0,
+                    help="with --unimodal: the second LP also uses this fraction of the hottest and of the coldest PTV voxels")
     ap.add_argument("--unimodal", action="store_true",
                     help="re-solve the LP with every row unimodal (modes of the unimodal regression of the first solution)")
     a = ap.parse_args(); os.makedirs(a.out_dir, exist_ok=True)
     insts = [l.strip() for l in open(a.instances) if l.strip()]
     insts = [i for i in insts if not os.path.exists(os.path.join(a.out_dir, os.path.basename(i)[:-4] + ".json"))]
-    with ProcessPoolExecutor(a.j) as ex: list(ex.map(one, [(i, a.out_dir, a.time_limit, a.scores, a.sample, a.sample_seed, a.ptv_full, a.unimodal) for i in insts]))
+    with ProcessPoolExecutor(a.j) as ex: list(ex.map(one, [(i, a.out_dir, a.time_limit, a.scores, a.sample, a.sample_seed, a.ptv_full, a.unimodal, a.augment) for i in insts]))
