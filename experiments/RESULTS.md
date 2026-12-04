@@ -547,3 +547,27 @@ ILS desde intensidad uniforme en los ángulos finales de BAO (p2), mismo esquema
 Los ángulos son buenos por sí mismos: desde cero, en ellos se llega a lo mismo que BAO (algo mejor en promedio, porque
 todo el presupuesto va a las intensidades; con 50k ya está cerca). No hay un efecto fuerte del camino de búsqueda, salvo
 TRT001 s1 (BAO −0.109, nueva −0.086). Esquema natural: BAO para elegir ángulos + optimización completa de intensidades.
+
+### Dos fases (`run_bao_2phase.sh`)
+
+BAO con 50k/100k evaluaciones y luego ILS desde cero en los ángulos encontrados con el resto del presupuesto (200k en
+total): −0.193 (two50) y −0.199 (two100) frente a −0.227 de p2 (7 pacientes, 2 semillas). Peor: conviene gastar todo el
+presupuesto en BAO.
+
+### Competidor: BAO con evaluador FMO (`run_bao_fmobao.sh`) y FMO + redondeo + ILS en los ángulos (`run_bao_fmo.sh`)
+
+Competidor (estilo Cabrera-Guerrero et al. 2018): la misma búsqueda local en ángulos, pero cada conjunto se evalúa con
+la FMO (LP sobre 2000 vóxeles por órgano). fmobao: mismo tiempo de reloj que nuestro BAO p2 (~85 s); fmobao300: 300 s.
+Luego, en los ángulos de cada método: FMO completa + redondeo entregable + ILS (100k evaluaciones). GS final:
+
+| ángulos | CERR | CORTP | TRT001 | TRT002 | TRT003 | TRT004 | TRT005 | media | p2 mejor/peor | Wilcoxon |
+|---|---|---|---|---|---|---|---|---|---|---|
+| fijos | -0.147 | -0.573 | -0.101 | -0.110 | -0.174 | -0.128 | -0.147 | -0.197 | 14/0 | p = 0.0001 |
+| fmobao (~85 s) | -0.174 | -0.597 | -0.117 | -0.129 | -0.276 | -0.248 | -0.218 | -0.251 | 11/3 | p = 0.003 |
+| fmobao300 (300 s) | -0.227 | -0.612 | -0.122 | -0.172 | -0.291 | -0.283 | -0.218 | -0.275 | 8/6 | p = 0.71 |
+| p2 (nuestro, ~81 s) | -0.188 | -0.601 | -0.156 | -0.194 | -0.293 | -0.267 | -0.245 | -0.278 | — | — |
+
+A igual tiempo, los ángulos de nuestro BAO (evaluador ILS entregable con arranque en caliente) dan mejores planes
+finales que los del competidor con evaluador FMO (11/3, p = 0.003); el competidor necesita ~3.7 veces más tiempo para
+empatar. El competidor se queda cerca de los conjuntos equidistantes (en 300 s todavía); el nuestro se aleja más.
+FMO + ILS en ángulos de p2 (−0.278) también mejora el BAO p2 solo (−0.227).
