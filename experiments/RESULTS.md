@@ -488,7 +488,7 @@ Todas las diferencias p ≤ 1e-4 salvo − PTV en CERR (p = 0.08) y − rescate 
 
 `run_curve_final.sh`: un hilo, sin otras corridas en paralelo, 50 000 evaluaciones, 3 semillas. TRT sin TRT004.
 GS promedio (columna 9 del conv). "con FMO" suma el tiempo de CPU de la FMO y del redondeo de cada instancia
-(CERR ≈ 337 s, TRT ≈ 162 s en promedio; campaña `curvef_fmo_*@fmo_ptv_cpu`).
+(CERR ≈ 338 s, TRT ≈ 187 s en promedio sin TRT004; campaña `curvef_fmo_*@fmo_ptv_cpu`).
 
 | t (s) | z CERR | ILS unif. CERR | FMO+ILS CERR | z TRT | ILS unif. TRT | FMO+ILS TRT |
 |---|---|---|---|---|---|---|
@@ -516,3 +516,5 @@ CERR 3 semillas, TRT 1 semilla (sin TRT004). GS promedio:
 
 El ILS uniforme se estanca (≈ +0.008 entre 60 y 800 s) muy por encima de FMO+ILS: la ventaja viene del punto de
 partida, no del tiempo. Figuras `curve_final_{cerr,trt}.png` (z, ILS uniforme largo, FMO+ILS con la FMO).
+- En las figuras, la curva FMO+ILS es la curva del ILS desplazada por el tiempo medio de la FMO (`curve.mean_offset`):
+  así se ven todos los puntos. Con desplazamiento por instancia solo hay valor promedio cuando todas terminaron su FMO.

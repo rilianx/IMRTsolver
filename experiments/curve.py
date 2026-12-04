@@ -38,6 +38,14 @@ def runs(name):
         out.setdefault(inst, []).append(pts)
     return out
 
+def mean_offset(name):
+    """<campaign>@<fmo dir>: mean CPU time of the FMO + rounding over the instances of the campaign"""
+    import json
+    name, _, fmo = name.partition("@"); offs = []
+    for inst in runs(name):
+        j = json.load(open(os.path.join(RES, fmo, inst + ".json"))); offs.append(j["cpu_fmo"] + j["cpu_round"])
+    return st.mean(offs)
+
 def best_until(pts, key, limit):
     b = float("nan")
     for p in pts:

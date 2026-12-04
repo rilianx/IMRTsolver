@@ -33,9 +33,12 @@ for spine in ("left", "bottom"): ax.spines[spine].set_color("#9c9c9c")
 ax.grid(axis="y", color=GRID, linewidth=0.8); ax.set_axisbelow(True)
 times = [t for t in curve.TIMES]
 for i, (name, label) in enumerate(series):
+    off = 0.0
+    if "@" in name:  # curve of the search alone, shifted by the mean FMO time (more points than per-instance offsets)
+        off = curve.mean_offset(name); name = name.split("@")[0]
     R = curve.runs(name)  # cut the curve at the latest end time of the runs (no flat tail after the budget ends)
     end = max(p[-1][1] for rs in R.values() for p in rs)
-    pts = [(t, v) for t, v in curve.curve(name, 1, times) if v is not None and t <= end * 1.05]
+    pts = [(t + off, v) for t, v in curve.curve(name, 1, times) if v is not None and t <= end * 1.05]
     xs, ys = zip(*pts)
     ax.plot(xs, ys, color=COLORS[i], linewidth=2, marker="o", markersize=4, label=label)
 ax.set_xlabel(xlabel, color=TEXT, fontsize=9)
