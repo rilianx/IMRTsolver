@@ -483,3 +483,23 @@ Todas las diferencias p ≤ 1e-4 salvo − PTV en CERR (p = 0.08) y − rescate 
 - *− PTV optimiza otro objetivo, así que en el GS final pierde por construcción; su efecto se mide en los
   indicadores (PTV V107 17% → 1.25%, HI 0.18 → 0.13 en TRT).
 - Tiempos no comparables (campañas corridas con distinta carga de la máquina); pendiente medirlos limpios.
+
+## Curvas calidad-tiempo finales (GS final, tiempos de CPU limpios)
+
+`run_curve_final.sh`: un hilo, sin otras corridas en paralelo, 50 000 evaluaciones, 3 semillas. TRT sin TRT004.
+GS promedio (columna 9 del conv). "con FMO" suma el tiempo de CPU de la FMO y del redondeo de cada instancia
+(CERR ≈ 337 s, TRT ≈ 162 s en promedio; campaña `curvef_fmo_*@fmo_ptv_cpu`).
+
+| t (s) | z CERR | ILS unif. CERR | FMO+ILS CERR | z TRT | ILS unif. TRT | FMO+ILS TRT |
+|---|---|---|---|---|---|---|
+| 5 | | | −0.135 | −0.072 | | −0.119 |
+| 10 | | −0.101 | | −0.074 | −0.105 | −0.124 |
+| 60 | −0.029 | −0.116 | −0.142 | −0.076 | −0.117 | −0.133 |
+| total con FMO (≈ 400-500 s) | | | −0.142 | | | −0.133 |
+
+- A igual número de evaluaciones, FMO+ILS domina siempre: con 2 500 evaluaciones ya supera al ILS uniforme con 50 000.
+- z se estanca muy pronto (CERR −0.029, TRT −0.076).
+- Contando el tiempo de la FMO, FMO+ILS entrega su primer resultado tras unos 400 s. El ILS uniforme termina antes
+  (≈ 60 s) porque lo corta el presupuesto de evaluaciones: falta una comparación a igual tiempo total (ILS uniforme
+  largo, ~400k evaluaciones).
+- Figuras: `curve_final_cerr.png`, `curve_final_trt.png` (`plot_curve.py --xlog`); datos en `curve_final_{cerr,trt}.csv`.

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Plot of the quality-time curve of campaigns (uses experiments/curve.py).
 
-  python3 experiments/plot_curve.py out.png name1=label1 name2=label2 ... [--title T] [--exclude INSTANCE_PREFIX] [--col N]
+  python3 experiments/plot_curve.py out.png name1=label1 name2=label2 ... [--title T] [--exclude INSTANCE_PREFIX] [--col N] [--xlog] [--xlabel L]
+
+  name may be <campaign>@<fmo dir> (adds the FMO CPU time, see curve.py).
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,6 +22,9 @@ if "--exclude" in args:
     curve.EXCLUDE = args[args.index("--exclude")+1]; args = [a for a in args if a not in ("--exclude", curve.EXCLUDE)]
 if "--col" in args:  # GS value column (only admissible values count): 7 = gs_oar, 8 = gs_oar with GS+HD
     curve.COL = int(args[args.index("--col")+1]); args = [a for k, a in enumerate(args) if a != "--col" and (k == 0 or args[k-1] != "--col")]
+xlog = "--xlog" in args; args = [a for a in args if a != "--xlog"]
+xlabel = "Tiempo de CPU de la búsqueda (s)"
+if "--xlabel" in args: xlabel = args[args.index("--xlabel")+1]; args = [a for a in args if a not in ("--xlabel", xlabel)]
 out = args[0]
 series = [a.split("=", 1) for a in args[1:]]
 fig, ax = plt.subplots(figsize=(7, 4.2), dpi=200)
@@ -28,16 +33,17 @@ for spine in ("left", "bottom"): ax.spines[spine].set_color("#9c9c9c")
 ax.grid(axis="y", color=GRID, linewidth=0.8); ax.set_axisbelow(True)
 times = [t for t in curve.TIMES]
 for i, (name, label) in enumerate(series):
-    pts = [(t, v) for t, v in curve.curve(name, 1, times) if v is not None]
+    R = curve.runs(name)  # cut the curve at the latest end time of the runs (no flat tail after the budget ends)
+    end = max(p[-1][1] for rs in R.values() for p in rs)
+    pts = [(t, v) for t, v in curve.curve(name, 1, times) if v is not None and t <= end * 1.05]
     xs, ys = zip(*pts)
     ax.plot(xs, ys, color=COLORS[i], linewidth=2, marker="o", markersize=4, label=label)
-    ax.annotate(label, (xs[-1], ys[-1]), xytext=(6, 0), textcoords="offset points",
-                va="center", fontsize=8, color=TEXT)
-ax.set_xlabel("Tiempo de CPU de la búsqueda (s)", color=TEXT, fontsize=9)
-ax.set_ylabel("gs_oar promedio (menor es mejor)", color=TEXT, fontsize=9)
+ax.set_xlabel(xlabel, color=TEXT, fontsize=9)
+ax.set_ylabel("GS promedio (menor es mejor)", color=TEXT, fontsize=9)
 ax.set_title(title, color=TEXT, fontsize=10, loc="left")
 ax.tick_params(colors=TEXT, labelsize=8)
-ax.legend(frameon=False, fontsize=8, loc="upper right")
-ax.set_xlim(left=0, right=max(times)*1.25)
+ax.legend(frameon=False, fontsize=8, loc="center right")
+if xlog: ax.set_xscale("log"); ax.set_xlim(0.4, max(times)*2)
+else: ax.set_xlim(left=0, right=max(times)*1.25)
 fig.tight_layout(); fig.savefig(out)
 print("ok", out)
