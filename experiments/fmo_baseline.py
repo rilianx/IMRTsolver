@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convex baseline: fluence map optimization (FMO) of the GS+HD criteria + conversion to a deliverable plan.
 
-  python3 experiments/fmo_baseline.py <instances.txt> <out_dir> [-j N] [--time-limit S] [--scores gs_oar_file] [--sample F [--sample-seed S] [--ptv-full]] [--unimodal [--augment F]]
+  python3 experiments/fmo_baseline.py <instances.txt> <out_dir> [-j N] [--time-limit S] [--scores gs_oar_file] [--sample F [--sample-seed S] [--ptv-full]] [--unimodal [--augment F]] [--tv LAMBDA]
 
 1. FMO (LP, HiGHS): continuous fluences 0 <= x <= 28, objective = the GS (score file, default GS+HD) of an
    admissible plan, with the tumor coverage as the classical convex restriction of Romeijn et al. (2006): the mean dose of the 5%
@@ -30,8 +30,10 @@ def evaluate(scores, mats, x):
     return dict(gs=v, adm=bool(adm), **{f"{sc['type']}{sc['x']:g}_o{sc['organ']}": val for sc, val in zip(scores, vals)},
                 RV75=100 * float(np.mean(doses[1] >= 75)), PV107=100 * float(np.mean(doses[2] >= 81.32)))
 
-def solve_fmo(scores, mats, time_limit, order=None):
-    """order: optional pairs (i, j) of beamlets with x_i <= x_j (e.g. unimodal rows with a fixed mode).
+def solve_fmo(scores, mats, time_limit, order=None, tv=None):
+    """tv: optional (pairs, lam): adds lam * sum |x_i - x_j| over the pairs (e.g. neighbor beamlets of a row; total
+    variation penalty for deliverable, smooth fluences).
+    order: optional pairs (i, j) of beamlets with x_i <= x_j (e.g. unimodal rows with a fixed mode).
     LP: sum over organ criteria of w (v/max - 1) for an admissible plan; tumor criteria as convex restrictions.
     Dmean: linear; D 00: max (epigraph); Dhigh x and D x (organ, x > 0, conservatively as Dhigh x): upper CVaR;
     tumor D x >= min (conservatively) and Dlow x >= min: lower CVaR of the (100-x)% coldest voxels."""
@@ -63,6 +65,8 @@ def solve_fmo(scores, mats, time_limit, order=None):
             zeta = newvars(1, 0.0, -inf); u = newvars(n)
             pending.append((M, [(u, 1.0, n), (zeta, -1.0, None)], 0.0, inf))         # u >= zeta - M x
             pending.append((None, [(zeta, 1.0, None), (u, -1.0 / k, n)], sc["min"], inf))  # zeta - mean(u) >= min
+    if tv:
+        tv_pairs, lam = np.array(tv[0]), tv[1]; jt = newvars(len(tv_pairs), lam)
     nvar = nb + len(cols_c)
     for M, terms, lo_, up_ in pending:
         nrow = M.shape[0] if M is not None else 1
@@ -72,6 +76,13 @@ def solve_fmo(scores, mats, time_limit, order=None):
             elif nrow == cnt: A = A + sp.csr_matrix((np.full(cnt, coef), (np.arange(cnt), j + np.arange(cnt))), shape=(nrow, nvar))
             else: A = A + sp.csr_matrix((np.full(cnt, coef), (np.zeros(cnt, int), j + np.arange(cnt))), shape=(1, nvar))
         blocks.append(A); rl += [lo_] * nrow; ru += [up_] * nrow
+    if tv:
+        m = len(tv_pairs); r = np.arange(m)
+        for sg in (1.0, -1.0):   # sg (x_i - x_j) - t <= 0
+            blocks.append(sp.csr_matrix((np.concatenate([np.full(m, sg), np.full(m, -sg), -np.ones(m)]),
+                                         (np.concatenate([r, r, r]), np.concatenate([tv_pairs[:, 0], tv_pairs[:, 1], jt + r]))),
+                                        shape=(m, nvar)))
+            rl += [-inf] * m; ru += [0.0] * m
     if order:
         o = np.array(order); m = len(o)
         blocks.append(sp.csr_matrix((np.concatenate([np.ones(m), -np.ones(m)]),
@@ -160,7 +171,7 @@ def sampled(mats, frac, seed=0):
     return [M[r] for M, r in zip(mats, sample_rows(mats, frac, seed))]
 
 def one(args):
-    inst, out_dir, time_limit, score_file, sample, sample_seed, ptv_full, unimodal_fmo, augment = args
+    inst, out_dir, time_limit, score_file, sample, sample_seed, ptv_full, unimodal_fmo, augment, tv_lam = args
     name = os.path.basename(inst)[:-4]
     mats = LB.load(inst); P = mats[2]
     _, scores = G.load_scores(score_file)
@@ -170,7 +181,10 @@ def one(args):
     t0 = time.time(); c0 = time.process_time()
     lp_mats = sampled(mats, sample, sample_seed)
     if ptv_full: lp_mats = lp_mats[:2] + [mats[2]]
-    x, status = solve_fmo(scores, lp_mats, time_limit)
+    tv = None
+    if tv_lam > 0:   # neighbor beamlets of every row
+        tv = ([(offsets[s_] + r[j], offsets[s_] + r[j + 1]) for s_, rs in enumerate(rows) for r in rs for j in range(len(r) - 1)], tv_lam)
+    x, status = solve_fmo(scores, lp_mats, time_limit, tv=tv)
     if unimodal_fmo:  # second LP: each row monotone up to the mode of the unimodal regression of x, then down
         order = []
         for s_, rs in enumerate(rows):
@@ -181,7 +195,7 @@ def one(args):
             d = mats[2] @ x; k = int(augment * len(d)); hot = np.argsort(d)
             keep = np.unique(np.concatenate([hot[:k], hot[-k:], sample_rows(mats, sample, sample_seed)[2]]))
             lp_mats = lp_mats[:2] + [mats[2][keep]]
-        x, status = solve_fmo(scores, lp_mats, time_limit, order=order)
+        x, status = solve_fmo(scores, lp_mats, time_limit, order=order, tv=tv)
     t_fmo = time.time() - t0; cpu_fmo = time.process_time() - c0
     assert offsets[-1] + sum(len(r) for r in rows[-1]) == P.shape[1]
     t1 = time.time(); c1 = time.process_time()
@@ -216,6 +230,7 @@ if __name__ == "__main__":
     ap.add_argument("--sample", type=float, default=1.0, help="fraction of the voxels of each structure in the LP")
     ap.add_argument("--sample-seed", type=int, default=0, help="seed of the voxel sample")
     ap.add_argument("--ptv-full", action="store_true", help="sample only the organs at risk (every PTV voxel in the LP)")
+    ap.add_argument("--tv", type=float, default=0.0, help="weight of the total variation penalty along the rows")
     ap.add_argument("--augment", type=float, default=0.0,
                     help="with --unimodal: the second LP also uses this fraction of the hottest and of the coldest PTV voxels")
     ap.add_argument("--unimodal", action="store_true",
@@ -223,4 +238,4 @@ if __name__ == "__main__":
     a = ap.parse_args(); os.makedirs(a.out_dir, exist_ok=True)
     insts = [l.strip() for l in open(a.instances) if l.strip()]
     insts = [i for i in insts if not os.path.exists(os.path.join(a.out_dir, os.path.basename(i)[:-4] + ".json"))]
-    with ProcessPoolExecutor(a.j) as ex: list(ex.map(one, [(i, a.out_dir, a.time_limit, a.scores, a.sample, a.sample_seed, a.ptv_full, a.unimodal, a.augment) for i in insts]))
+    with ProcessPoolExecutor(a.j) as ex: list(ex.map(one, [(i, a.out_dir, a.time_limit, a.scores, a.sample, a.sample_seed, a.ptv_full, a.unimodal, a.augment, a.tv) for i in insts]))
