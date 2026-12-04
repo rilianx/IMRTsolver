@@ -503,3 +503,16 @@ GS promedio (columna 9 del conv). "con FMO" suma el tiempo de CPU de la FMO y de
   (≈ 60 s) porque lo corta el presupuesto de evaluaciones: falta una comparación a igual tiempo total (ILS uniforme
   largo, ~400k evaluaciones).
 - Figuras: `curve_final_cerr.png`, `curve_final_trt.png` (`plot_curve.py --xlog`); datos en `curve_final_{cerr,trt}.csv`.
+
+### A igual tiempo total: ILS uniforme largo (`run_curve_long.sh`, 400 000 evaluaciones)
+
+CERR 3 semillas, TRT 1 semilla (sin TRT004). GS promedio:
+
+| t total (s) | ILS unif. largo CERR | FMO+ILS CERR | ILS unif. largo TRT | FMO+ILS TRT |
+|---|---|---|---|---|
+| 60 | −0.117 | | −0.116 | |
+| 400 | −0.124 | −0.142 | −0.123 | −0.132 |
+| 800 | −0.125 | −0.142 | −0.124 | −0.133 |
+
+El ILS uniforme se estanca (≈ +0.008 entre 60 y 800 s) muy por encima de FMO+ILS: la ventaja viene del punto de
+partida, no del tiempo. Figuras `curve_final_{cerr,trt}.png` (z, ILS uniforme largo, FMO+ILS con la FMO).
