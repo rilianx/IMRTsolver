@@ -12,11 +12,11 @@ and up to e evaluations (column 0); averaged over the seeds of each instance and
 import os, sys, glob, statistics as st
 
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
-TIMES = [0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 90, 120, 180, 240, 300, 400, 500, 600]
+TIMES = [0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 90, 120, 180, 240, 300, 350, 400, 450, 500, 600, 700, 800]
 COL = 7
 EXCLUDE = None  # instance prefix left out (e.g. TRT004)
 ADMISSIBLE_ONLY = True
-EVALS = [2500, 5000, 10000, 15000, 20000, 30000, 40000, 50000, 75000, 100000, 150000]
+EVALS = [2500, 5000, 10000, 15000, 20000, 30000, 40000, 50000, 75000, 100000, 150000, 200000, 300000, 400000]
 
 def runs(name):
     """name may be <campaign>@<fmo dir>: the CPU time of the FMO + rounding of each instance (json of
