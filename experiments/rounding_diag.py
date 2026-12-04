@@ -4,7 +4,7 @@
 after the scaling to admissibility (the plan given to the ILS); then the level values re-optimized by LP with the
 segments of the rounded plan fixed (25 continuous variables, rounded to integers and scaled again).
 
-  python3 experiments/rounding_diag.py <instance.txt> ...
+  [FRAC=0.25] [PTV_FULL=1] python3 experiments/rounding_diag.py <instance.txt> ...
 """
 import os, sys, time
 import numpy as np, scipy.sparse as sp
@@ -13,6 +13,12 @@ import fmo_baseline as FB, lower_bound as LB, gscore as G
 
 SC = os.path.join(FB.ROOT, "eval_functions/hd/gs_oar_ptv_0.5.txt")
 _, scores = G.load_scores(SC)
+
+FRAC = float(os.environ.get("FRAC", "0.25"))      # voxel fraction of the LP
+PTV_FULL = os.environ.get("PTV_FULL") == "1"       # keep every PTV voxel (sample only the organs at risk)
+def samp(mats):
+    s = FB.sampled(mats, FRAC)
+    return s[:2] + [mats[2]] if PTV_FULL else s
 
 def show(tag, ev):
     print(f"  {tag:26s} gs={ev['gs']:+.4f} adm={int(ev['adm'])} D95={ev['D95_o2']:.2f} Dmax={ev['D0_o2']:.2f} "
@@ -32,7 +38,7 @@ def scaled(make, ev):
 for inst in sys.argv[1:]:
     print(os.path.basename(inst))
     mats = LB.load(inst); ev = lambda y: FB.evaluate(scores, mats, y)
-    x, _ = FB.solve_fmo(scores, FB.sampled(mats, 0.25), 600)
+    x, _ = FB.solve_fmo(scores, samp(mats), 600)
     angles, rows = FB.station_rows(inst)
     offsets = np.cumsum([0] + [sum(len(r) for r in rs) for rs in rows])[:-1]
     show("FMO continua", ev(x))
@@ -50,7 +56,7 @@ for inst in sys.argv[1:]:
         for lv in np.unique(seg[seg > 0]):
             v = np.zeros(len(x)); v[offsets[s] + np.where(seg == lv)[0]] = 1; cols.append(v); keys.append((s, lv))
     L = sp.csr_matrix(np.array(cols).T)
-    w, _ = FB.solve_fmo(scores, [sp.csr_matrix(M @ L) for M in FB.sampled(mats, 0.25)], 600)
+    w, _ = FB.solve_fmo(scores, [sp.csr_matrix(M @ L) for M in samp(mats)], 600)
     show("LP de niveles (continua)", ev(L @ w))
     yl, h2 = scaled(lambda c: L @ np.clip(np.rint(c * w), 0, FB.MAXI), ev)
     show(f"LP de niveles entera x{h2:.3f}", ev(yl))
@@ -60,9 +66,9 @@ for inst in sys.argv[1:]:
         for r in rs:
             idx = offsets[s] + np.array(r); m = int(np.argmax(u[idx]))
             order += [(idx[j], idx[j + 1]) for j in range(m)] + [(idx[j + 1], idx[j]) for j in range(m, len(idx) - 1)]
-    xu, _ = FB.solve_fmo(scores, FB.sampled(mats, 0.25), 600, order=order)
+    xu, _ = FB.solve_fmo(scores, samp(mats), 600, order=order)
     show("FMO unimodal (continua)", ev(xu))
     yu, h3 = scaled(lambda c: FB.deliverable(xu, rows, offsets, c), ev)
     show(f"FMO unimodal redondeada x{h3:.3f}", ev(yu))
-    np.save(f"/tmp/claude-0/-home-user-IMRTsolver/0fbdd1d4-8f4c-516e-8e51-13585b3667a2/scratchpad/{os.path.basename(inst)[:-4]}_uni.npy", yu)
+    np.save(f"/tmp/claude-0/-home-user-IMRTsolver/0fbdd1d4-8f4c-516e-8e51-13585b3667a2/scratchpad/{os.path.basename(inst)[:-4]}_uni{'_ptv' if PTV_FULL else ''}.npy", yu)
     sys.stdout.flush()
