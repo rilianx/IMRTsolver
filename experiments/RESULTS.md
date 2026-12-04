@@ -545,5 +545,5 @@ las evaluaciones usan todos los vóxeles. Luego ILS 50 000 evaluaciones, 3 semil
 | TRT003 | −0.179 (31 s) | −0.178 (4 s) | −0.175 (1 s) | −0.167 (0.5 s) |
 | TRT005 | −0.151 (140 s) | −0.150 (11 s) | −0.145 (3 s) | −0.139 (1 s) |
 
-Con 25% la FMO es ≈ 15× más rápida y el GS final casi igual. La FMO continua con muestra suele no cumplir D95 con
+Con 25% la FMO es ≈ 15× más rápida y el GS final no difiere significativamente (Wilcoxon pareado: CERR +0.0007, p = 0.50; TRT +0.0012, p = 0.16). La FMO continua con muestra suele no cumplir D95 con
 todos los vóxeles; el redondeo lo corrige con un escalamiento algo mayor.
