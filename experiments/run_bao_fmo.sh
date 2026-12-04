@@ -26,7 +26,7 @@ for s in 1 2; do
     G="$GS"; [ $p = CORTP ] && G="$GSC"
     A=0,70,140,210,280; [ $p = CORTP ] && A=0,72,144,216,288
     B=$(python3 -c "import json;print(','.join(map(str,json.load(open('$D/${PH}_${p}_s$s.json'))['angles'])))")
-    for c in "fixed:$A" "bao:$B"; do
+    for c in "fixed:$A" "$PH:$B"; do
       a=${c#*:}; o=$F/${c%%:*}_${p}_s$s.json; [ -f $o ] && continue
       plan=$F/$(basename $(inst $p $a) .txt).plan
       python3 experiments/bao_search.py $p $o --seed $s --budget $BUD --fixed --start $a --init-plan $plan -- $G > ${o%.json}.log 2>&1
