@@ -561,3 +561,26 @@ FMO 10% de vóxeles, semilla de ILS 1, 50 000 evaluaciones de ILS en total. A = 
 
 B (repartir el presupuesto) empeora; C (elegir el arranque con un ILS corto y seguir uno largo) mejora: en CERR iguala
 a la FMO completa (−0.142) en 83 s en vez de ~400 s. No arregla TRT002.
+
+## TRT002 y el redondeo de la FMO (`rounding_diag.py`)
+
+En TRT002 la FMO continua es buena (−0.12, Dmax 79) pero el plan redondeado tiene puntos calientes en el PTV (Dmax ≈ 90)
+que el ILS no deshace (FMO+ILS −0.107 vs ILS uniforme −0.116). La pérdida viene sobre todo de la regresión unimodal de
+las filas (fluencias multimodales), luego de la cuantización a 5 niveles. El muestreo de vóxeles agrega un efecto
+menor (deja fuera vóxeles calientes). Variantes de la FMO:
+- `--unimodal`: segundo LP con filas monótonas hacia la moda de la regresión unimodal (doble de tiempo de FMO).
+- `--ptv-full`: muestrea solo los órganos de riesgo; mejora la FMO pero cuesta 540 s en TRT002_01 (descartado).
+- `--augment`: agrega vóxeles calientes/fríos del PTV al segundo LP; empeora (descartado).
+- `--tv λ`: penalización de variación total a lo largo de las filas. Con λ = 1e-4 (elegido en 2 instancias de
+  prueba; se calibra en el banco con `run_fmo_tv.sh`): TRT002_01 −0.118 y TRT005_01 −0.158 tras el ILS.
+
+### FMO unimodal en todas las instancias (`run_fmo_unimodal.sh`, 25% de vóxeles, 3 semillas)
+
+| grupo | FMO 25% + ILS | FMO 25% unimodal + ILS | gana | p | FMO (s) |
+|---|---|---|---|---|---|
+| CERR | −0.1415 | −0.1422 | 9/14 | 0.33 | 22 → 44 |
+| TRT (40) | −0.1317 | −0.1363 | 33/40 | <0.001 | 14 → 26 |
+| TRT001 | −0.0918 | −0.1000 | 10/10 | 0.002 | |
+| TRT002 | −0.1073 | −0.1107 | 8/10 | 0.03 | |
+| TRT003 | −0.1780 | −0.1764 | 5/10 | 0.38 | |
+| TRT005 | −0.1495 | −0.1580 | 10/10 | 0.002 | |
