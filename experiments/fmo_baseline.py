@@ -30,8 +30,9 @@ def evaluate(scores, mats, x):
     return dict(gs=v, adm=bool(adm), **{f"{sc['type']}{sc['x']:g}_o{sc['organ']}": val for sc, val in zip(scores, vals)},
                 RV75=100 * float(np.mean(doses[1] >= 75)), PV107=100 * float(np.mean(doses[2] >= 81.32)))
 
-def solve_fmo(scores, mats, time_limit):
-    """LP: sum over organ criteria of w (v/max - 1) for an admissible plan; tumor criteria as convex restrictions.
+def solve_fmo(scores, mats, time_limit, order=None):
+    """order: optional pairs (i, j) of beamlets with x_i <= x_j (e.g. unimodal rows with a fixed mode).
+    LP: sum over organ criteria of w (v/max - 1) for an admissible plan; tumor criteria as convex restrictions.
     Dmean: linear; D 00: max (epigraph); Dhigh x and D x (organ, x > 0, conservatively as Dhigh x): upper CVaR;
     tumor D x >= min (conservatively) and Dlow x >= min: lower CVaR of the (100-x)% coldest voxels."""
     import scipy.sparse as sp
@@ -71,6 +72,11 @@ def solve_fmo(scores, mats, time_limit):
             elif nrow == cnt: A = A + sp.csr_matrix((np.full(cnt, coef), (np.arange(cnt), j + np.arange(cnt))), shape=(nrow, nvar))
             else: A = A + sp.csr_matrix((np.full(cnt, coef), (np.zeros(cnt, int), j + np.arange(cnt))), shape=(1, nvar))
         blocks.append(A); rl += [lo_] * nrow; ru += [up_] * nrow
+    if order:
+        o = np.array(order); m = len(o)
+        blocks.append(sp.csr_matrix((np.concatenate([np.ones(m), -np.ones(m)]),
+                                     (np.concatenate([np.arange(m)] * 2), np.concatenate([o[:, 0], o[:, 1]]))), shape=(m, nvar)))
+        rl += [-inf] * m; ru += [0.0] * m
     A = sp.vstack(blocks).tocsc()
     c = np.concatenate([obj_x, cols_c]); lo = np.concatenate([np.zeros(nb), cols_lo]); up = np.concatenate([np.full(nb, MAXI), np.full(nvar - nb, inf)])
     h = highspy.Highs(); h.setOptionValue("output_flag", False); h.setOptionValue("time_limit", time_limit)
