@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convex baseline: fluence map optimization (FMO) of the GS+HD criteria + conversion to a deliverable plan.
 
-  python3 experiments/fmo_baseline.py <instances.txt> <out_dir> [-j N] [--time-limit S] [--scores gs_oar_file]
+  python3 experiments/fmo_baseline.py <instances.txt> <out_dir> [-j N] [--time-limit S] [--scores gs_oar_file] [--sample F]
 
 1. FMO (LP, HiGHS): continuous fluences 0 <= x <= 28, objective = the GS (score file, default GS+HD) of an
    admissible plan, with the tumor coverage as the classical convex restriction of Romeijn et al. (2006): the mean dose of the 5%
@@ -141,13 +141,20 @@ def deliverable(x, rows_per_station, offsets, scale):
         y[o:o + len(z)] = quantize(z)
     return y
 
+def sampled(mats, frac, seed=0):
+    """random subset (fraction frac, fixed seed) of the voxels (rows) of each structure: the LP is solved on it, the
+    rounding and every evaluation use all the voxels"""
+    if frac >= 1: return mats
+    rng = np.random.default_rng(seed)
+    return [M[np.sort(rng.choice(M.shape[0], max(1, round(frac * M.shape[0])), replace=False))] for M in mats]
+
 def one(args):
-    inst, out_dir, time_limit, score_file = args
+    inst, out_dir, time_limit, score_file, sample = args
     name = os.path.basename(inst)[:-4]
     mats = LB.load(inst); P = mats[2]
     _, scores = G.load_scores(score_file)
     ev = lambda y: evaluate(scores, mats, y)
-    t0 = time.time(); c0 = time.process_time(); x, status = solve_fmo(scores, mats, time_limit)
+    t0 = time.time(); c0 = time.process_time(); x, status = solve_fmo(scores, sampled(mats, sample), time_limit)
     t_fmo = time.time() - t0; cpu_fmo = time.process_time() - c0
     angles, rows = station_rows(inst)
     offsets = np.cumsum([0] + [sum(len(r) for r in rs) for rs in rows])[:-1]
@@ -181,7 +188,8 @@ if __name__ == "__main__":
     ap.add_argument("--time-limit", type=float, default=1800)
     ap.add_argument("--scores", default=os.path.join(ROOT, "eval_functions/hd/gs_oar_rDhighA15_0.5.txt"),
                     help="score file of the objective (gs_oar)")
+    ap.add_argument("--sample", type=float, default=1.0, help="fraction of the voxels of each structure in the LP")
     a = ap.parse_args(); os.makedirs(a.out_dir, exist_ok=True)
     insts = [l.strip() for l in open(a.instances) if l.strip()]
     insts = [i for i in insts if not os.path.exists(os.path.join(a.out_dir, os.path.basename(i)[:-4] + ".json"))]
-    with ProcessPoolExecutor(a.j) as ex: list(ex.map(one, [(i, a.out_dir, a.time_limit, a.scores) for i in insts]))
+    with ProcessPoolExecutor(a.j) as ex: list(ex.map(one, [(i, a.out_dir, a.time_limit, a.scores, a.sample) for i in insts]))
