@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lower_bound as LB
 import gscore as G
 from campaign import coord_file
-import highspy
+import highspy, re
 
 ROOT = LB.ROOT
 LEVELS, MAXI, DMIN = 5, 28, 72.2
@@ -92,6 +92,8 @@ def solve_fmo(scores, mats, time_limit, order=None, tv=None):
     c = np.concatenate([obj_x, cols_c]); lo = np.concatenate([np.zeros(nb), cols_lo]); up = np.concatenate([np.full(nb, MAXI), np.full(nvar - nb, inf)])
     h = highspy.Highs(); h.setOptionValue("output_flag", False); h.setOptionValue("time_limit", time_limit)
     h.setOptionValue("threads", 1)    # single thread: the CPU time is comparable with the (single-thread) ILS
+    for kv in filter(None, os.environ.get("HIGHS_OPTS", "").split(",")):  # e.g. HIGHS_OPTS=solver=ipm,run_crossover=off
+        k, v = kv.split("="); h.setOptionValue(k, int(v) if v.lstrip("-").isdigit() else float(v) if re.match(r"^-?[0-9.]+(e-?[0-9]+)?$", v) else v)
     lp = highspy.HighsLp(); lp.num_col_, lp.num_row_ = nvar, A.shape[0]
     lp.col_cost_, lp.col_lower_, lp.col_upper_ = c, lo, up
     lp.row_lower_, lp.row_upper_ = np.array(rl), np.array(ru)
