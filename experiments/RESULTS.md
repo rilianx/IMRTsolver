@@ -621,3 +621,22 @@ Wilcoxon (mismo número de evaluaciones): CERR VT10 vs VT25 p=0.27, VT5 vs VT25 
 VT5 −0.1368 p=2e-7. Todas las variantes con VT superan a la base sin VT (p<1e-4).
 En tiempo (curvas `curve_tvsample_{cerr,trt}.png`), VT 10% es igual o mejor que VT 25% en todo instante en CERR, TRT001 y TRT005
 y llega al mismo valor ~15 s antes; la pérdida al final se concentra en TRT003 y en menor medida TRT002.
+
+## LP de niveles en el redondeo (VT 10%)
+
+`fmo_baseline.py --level-lp` (`run_fmo_tvl.sh`): tras escalar el plan redondeado, un LP (una variable por estación y nivel,
+asignación de beamlets fija, orden de los niveles preservado → filas unimodales) reoptimiza los valores de los niveles;
+luego redondeo entero y nuevo escalado; se queda con el plan de menor GS. Redondeo: ~0.2 s → 0.4–1.1 s.
+FMO `fmo_tvl_s0.1`, campañas `curves0.1tvl_fmo_{cerr,trt}`, 50k evaluaciones, 3 semillas.
+
+| grupo | plan inicial VT10 → +LP | final VT 10% | **VT 10% + LP niveles** | VT 25% |
+|---|---|---|---|---|
+| CERR | −0.1295 → −0.1322 | −0.1519 | **−0.1526** | −0.1514 |
+| TRT001 | −0.0623 → −0.0742 | −0.1037 | **−0.1056** | −0.1047 |
+| TRT002 | −0.0488 → −0.0672 | −0.1129 | **−0.1163** | −0.1149 |
+| TRT003 | −0.0569 → −0.0569 | −0.1779 | −0.1779 | **−0.1841** |
+| TRT005 | −0.1166 → −0.1225 | −0.1594 | **−0.1607** | −0.1598 |
+
+Wilcoxon: TRT VT10+LP vs VT10 −0.1401 vs −0.1385 p=0.001; vs VT25 −0.1408 p=0.74. CERR vs VT10 p=0.25, vs VT25 p=0.10.
+En TRT003 el LP de niveles nunca mejora el plan (se queda el original): ahí sigue la brecha con VT 25%.
+Curvas: `curve_levellp_{cerr,trt}.png`.
