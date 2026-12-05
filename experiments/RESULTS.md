@@ -602,3 +602,22 @@ Prueba: FMO `fmo_tv_s0.25`, campañas `curves0.25tv_fmo_{cerr,trt}`, 50k evaluac
 Wilcoxon pareado: CERR VT vs base y VT vs unimodal p=1.2e-4; TRT VT vs base p=1.2e-9, VT vs unimodal p=5.8e-7.
 VT mejora en todos los grupos sin costo de tiempo (la FMO unimodal lo duplica). En TRT002 llega a −0.115 en ~90 s,
 igual que el ILS uniforme a ~400 s. Curvas: `curve_versions_{cerr,trt}.png`.
+
+## FMO con VT y muestreos menores (10%, 5%)
+
+`run_fmo_tv_sample.sh`: λ=3e-5, FMO `fmo_tv_s{0.1,0.05}`, campañas `curves{0.1,0.05}tv_fmo_{cerr,trt}`, 50k evaluaciones, 3 semillas.
+Antes, el solver del LP no daba ganancia: medido solo el LP (MPS de equidist00 / TRT002_01), HiGHS simplex dual 20.0/23.7 s,
+simplex primal 44/40 s, IPM tol 1e-4 sin crossover 31.5/22.8 s, SoPlex (vía SCIP) 25.9/27.8 s; PDLP no terminó en >2 min.
+
+| grupo | VT 25% | VT 10% | VT 5% | base 25% (sin VT) | t FMO (25/10/5, s) |
+|---|---|---|---|---|---|
+| CERR | −0.1514 | **−0.1519** | −0.1517 | −0.1415 | 23 / 6 / 2 |
+| TRT001 | **−0.1047** | −0.1037 | −0.1028 | −0.0918 | 18 / 5 / 2 |
+| TRT002 | **−0.1149** | −0.1129 | −0.1125 | −0.1073 | 26 / 7 / 3 |
+| TRT003 | **−0.1841** | −0.1779 | −0.1754 | −0.1780 | 5 / 1 / 1 |
+| TRT005 | **−0.1598** | −0.1594 | −0.1565 | −0.1495 | 11 / 3 / 1 |
+
+Wilcoxon (mismo número de evaluaciones): CERR VT10 vs VT25 p=0.27, VT5 vs VT25 p=0.72. TRT VT10 vs VT25 −0.1385 vs −0.1408 p=0.006;
+VT5 −0.1368 p=2e-7. Todas las variantes con VT superan a la base sin VT (p<1e-4).
+En tiempo (curvas `curve_tvsample_{cerr,trt}.png`), VT 10% es igual o mejor que VT 25% en todo instante en CERR, TRT001 y TRT005
+y llega al mismo valor ~15 s antes; la pérdida al final se concentra en TRT003 y en menor medida TRT002.
