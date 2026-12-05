@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convex baseline: fluence map optimization (FMO) of the GS+HD criteria + conversion to a deliverable plan.
 
-  python3 experiments/fmo_baseline.py <instances.txt> <out_dir> [-j N] [--time-limit S] [--scores gs_oar_file] [--sample F [--sample-seed S] [--ptv-full]] [--unimodal [--augment F]] [--tv LAMBDA] [--level-lp]
+  python3 experiments/fmo_baseline.py <instances.txt> <out_dir> [-j N] [--time-limit S] [--scores gs_oar_file] [--sample F [--sample-seed S] [--sample-min N] [--ptv-full]] [--unimodal [--augment F]] [--tv LAMBDA] [--level-lp]
 
 1. FMO (LP, HiGHS): continuous fluences 0 <= x <= 28, objective = the GS (score file, default GS+HD) of an
    admissible plan, with the tumor coverage as the classical convex restriction of Romeijn et al. (2006): the mean dose of the 5%
@@ -189,7 +189,7 @@ def sampled(mats, frac, seed=0):
     return [M[r] for M, r in zip(mats, sample_rows(mats, frac, seed))]
 
 def one(args):
-    inst, out_dir, time_limit, score_file, sample, sample_seed, ptv_full, unimodal_fmo, augment, tv_lam, level_lp = args
+    inst, out_dir, time_limit, score_file, sample, sample_seed, ptv_full, unimodal_fmo, augment, tv_lam, level_lp, sample_min = args
     name = os.path.basename(inst)[:-4]
     mats = LB.load(inst); P = mats[2]
     _, scores = G.load_scores(score_file)
@@ -197,6 +197,7 @@ def one(args):
     angles, rows = station_rows(inst)
     offsets = np.cumsum([0] + [sum(len(r) for r in rs) for rs in rows])[:-1]
     t0 = time.time(); c0 = time.process_time()
+    if sample_min: sample = max(sample, sample_min / sum(M.shape[0] for M in mats))  # at least sample_min voxels in the LP
     lp_mats = sampled(mats, sample, sample_seed)
     if ptv_full: lp_mats = lp_mats[:2] + [mats[2]]
     tv = None
@@ -238,7 +239,7 @@ def one(args):
             n = sum(len(r) for r in rows[st]); o = offsets[st]
             f.write(" ".join(str(int(v)) for v in y[o:o + n]) + "\n")
     res = dict(instance=name, status=status, t_fmo=t_fmo, t_round=t_round, cpu_fmo=cpu_fmo, cpu_round=cpu_round, scale=hi,
-               fmo=ev(x), rounded=ev(y), level_lp_gs=level_gs,
+               fmo=ev(x), rounded=ev(y), level_lp_gs=level_gs, sample=sample,
                levels=[int(len(np.unique(y[o:o + sum(len(r) for r in rows[s])][y[o:o + sum(len(r) for r in rows[s])] > 0])))
                        for s, o in enumerate(offsets)])
     json.dump(res, open(os.path.join(out_dir, name + ".json"), "w"), indent=1, default=float)
@@ -254,6 +255,7 @@ if __name__ == "__main__":
     ap.add_argument("--sample", type=float, default=1.0, help="fraction of the voxels of each structure in the LP")
     ap.add_argument("--sample-seed", type=int, default=0, help="seed of the voxel sample")
     ap.add_argument("--ptv-full", action="store_true", help="sample only the organs at risk (every PTV voxel in the LP)")
+    ap.add_argument("--sample-min", type=int, default=0, help="the voxel fraction is raised so that the LP has at least this many voxels")
     ap.add_argument("--level-lp", action="store_true", help="re-optimize the level values of the rounded plan by LP")
     ap.add_argument("--tv", type=float, default=0.0, help="weight of the total variation penalty along the rows")
     ap.add_argument("--augment", type=float, default=0.0,
@@ -263,4 +265,4 @@ if __name__ == "__main__":
     a = ap.parse_args(); os.makedirs(a.out_dir, exist_ok=True)
     insts = [l.strip() for l in open(a.instances) if l.strip()]
     insts = [i for i in insts if not os.path.exists(os.path.join(a.out_dir, os.path.basename(i)[:-4] + ".json"))]
-    with ProcessPoolExecutor(a.j) as ex: list(ex.map(one, [(i, a.out_dir, a.time_limit, a.scores, a.sample, a.sample_seed, a.ptv_full, a.unimodal, a.augment, a.tv, a.level_lp) for i in insts]))
+    with ProcessPoolExecutor(a.j) as ex: list(ex.map(one, [(i, a.out_dir, a.time_limit, a.scores, a.sample, a.sample_seed, a.ptv_full, a.unimodal, a.augment, a.tv, a.level_lp, a.sample_min) for i in insts]))
