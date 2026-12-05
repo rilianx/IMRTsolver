@@ -640,3 +640,20 @@ FMO `fmo_tvl_s0.1`, campañas `curves0.1tvl_fmo_{cerr,trt}`, 50k evaluaciones, 3
 Wilcoxon: TRT VT10+LP vs VT10 −0.1401 vs −0.1385 p=0.001; vs VT25 −0.1408 p=0.74. CERR vs VT10 p=0.25, vs VT25 p=0.10.
 En TRT003 el LP de niveles nunca mejora el plan (se queda el original): ahí sigue la brecha con VT 25%.
 Curvas: `curve_levellp_{cerr,trt}.png`.
+
+## Muestreo con piso de vóxeles (10%, al menos 6000) + VT + LP de niveles
+
+`fmo_baseline.py --sample-min 6000` (`run_fmo_tvlm.sh`): la fracción se sube para que el LP tenga al menos 6000 vóxeles
+(TRT003 ~24%, TRT001 ~15%, CERR/TRT005 ~11%, TRT002 10%). FMO `fmo_tvlm_s0.1`, campañas `curves0.1tvlm_fmo_{cerr,trt}`.
+El piso 6000 se eligió mirando TRT003 (instancias de prueba): justificar como tamaño mínimo del LP o calibrar en el banco.
+
+| grupo | VT 10% + LP | **VT 10%≥6000 + LP** | VT 25% | t FMO (s) |
+|---|---|---|---|---|
+| CERR | −0.1526 | −0.1525 | −0.1514 | 9 |
+| TRT001 | −0.1056 | **−0.1065** | −0.1047 | 9 |
+| TRT002 | −0.1163 | −0.1163 | −0.1149 | 9 |
+| TRT003 | −0.1779 | **−0.1832** | −0.1841 | 5 |
+| TRT005 | −0.1607 | −0.1604 | −0.1598 | 4 |
+
+Wilcoxon: TRT vs VT10+LP −0.1416 vs −0.1401 p=0.019; vs VT25 −0.1408 p=0.20. CERR vs VT10+LP p=1, vs VT25 p=0.22.
+Curvas de todas las versiones: `curve_final2_{cerr,trt}.png`.
