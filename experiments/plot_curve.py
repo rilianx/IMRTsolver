@@ -12,7 +12,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]  # categorical slots 1-4 (validated)
+COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#8a5cd6"]  # categorical slots 1-4 (validated)
 TEXT, GRID = "#1f1f1f", "#e3e3e3"
 
 args = sys.argv[1:]

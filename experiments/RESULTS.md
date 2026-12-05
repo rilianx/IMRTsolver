@@ -584,3 +584,21 @@ menor (deja fuera vóxeles calientes). Variantes de la FMO:
 | TRT002 | −0.1073 | −0.1107 | 8/10 | 0.03 | |
 | TRT003 | −0.1780 | −0.1764 | 5/10 | 0.38 | |
 | TRT005 | −0.1495 | −0.1580 | 10/10 | 0.002 | |
+
+## FMO con penalización de variación total (VT), muestreo 25%
+
+LP de la FMO con término λΣ|x_{j+1}−x_j| a lo largo de cada fila (`fmo_baseline.py --tv λ`, `run_fmo_tv.sh`).
+λ se calibró en `bank_trt20.txt` (2 semillas): 3e-5 → −0.13967, 1e-4 → −0.13918, 3e-4 → −0.13435; se eligió **3e-5**.
+Prueba: FMO `fmo_tv_s0.25`, campañas `curves0.25tv_fmo_{cerr,trt}`, 50k evaluaciones, 3 semillas (TRT004 excluido).
+
+| grupo | n | base 25% | unimodal 25% | VT 25% | t FMO (base/uni/VT, s) | VT < base | VT < uni |
+|---|---|---|---|---|---|---|---|
+| CERR | 14 | −0.1415 | −0.1422 | **−0.1514** | 23 / 44 / 23 | 14/14 | 14/14 |
+| TRT001 | 10 | −0.0918 | −0.1000 | **−0.1047** | 15 / 30 / 18 | 10/10 | 9/10 |
+| TRT002 | 10 | −0.1073 | −0.1107 | **−0.1149** | 26 / 47 / 26 | 9/10 | 8/10 |
+| TRT003 | 10 | −0.1780 | −0.1764 | **−0.1841** | 4 / 8 / 5 | 9/10 | 9/10 |
+| TRT005 | 10 | −0.1495 | −0.1580 | **−0.1598** | 11 / 21 / 11 | 10/10 | 8/10 |
+
+Wilcoxon pareado: CERR VT vs base y VT vs unimodal p=1.2e-4; TRT VT vs base p=1.2e-9, VT vs unimodal p=5.8e-7.
+VT mejora en todos los grupos sin costo de tiempo (la FMO unimodal lo duplica). En TRT002 llega a −0.115 en ~90 s,
+igual que el ILS uniforme a ~400 s. Curvas: `curve_versions_{cerr,trt}.png`.

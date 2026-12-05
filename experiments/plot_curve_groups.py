@@ -14,7 +14,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]
+COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#8a5cd6"]
 TEXT, GRID = "#1f1f1f", "#e3e3e3"
 args = sys.argv[1:]
 def opt(k):
