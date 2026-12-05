@@ -99,7 +99,9 @@ def solve_fmo(scores, mats, time_limit, order=None, tv=None):
     lp.row_lower_, lp.row_upper_ = np.array(rl), np.array(ru)
     lp.a_matrix_.format_ = highspy.MatrixFormat.kColwise
     lp.a_matrix_.start_, lp.a_matrix_.index_, lp.a_matrix_.value_ = A.indptr, A.indices, A.data
-    h.passModel(lp); h.run()
+    h.passModel(lp)
+    if os.environ.get("FMO_DUMP"): h.writeModel(os.environ["FMO_DUMP"])  # write the LP (MPS) to benchmark LP solvers
+    h.run()
     return np.array(h.getSolution().col_value[:nb]), h.modelStatusToString(h.getModelStatus())
 
 def station_rows(instance):
