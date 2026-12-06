@@ -5,6 +5,10 @@ import glob, statistics as st, collections, os, sys
 from scipy.stats import wilcoxon
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 def load(c):
+    if c.startswith("json:"):  # - ILS: GS of the rounded FMO plan
+        import json
+        return {os.path.basename(f)[:-5]: json.load(open(f))["rounded"]["gs"] for f in glob.glob(f"{R}/{c[5:]}/*.json")
+                if not os.path.basename(f).startswith("TRT004")}
     d = collections.defaultdict(list)
     for f in glob.glob(f"{R}/{c}/*.conv"):
         inst = os.path.basename(f).rsplit("-s", 1)[0]
@@ -13,6 +17,7 @@ def load(c):
     return {k: st.mean(v) for k, v in d.items()}
 ROWS = [("completo (50k)", "v3_full_{}", None), ("− VT", "v3_notv_{}", "v3_full_{}"), ("− LP de niveles", "v3_nolp_{}", "v3_full_{}"),
         ("− piso (10% sin piso)", "curves0.1tvl_fmo_{}", "v3_full_{}"), ("− inicio FMO (ILS uniforme)", "curvef_uni_{}", "v3_full_{}"),
+        ("− ILS (FMO redondeada)", "json:fmo_v3", "v3_full_{}"),
         ("completo (10k)", "v3_full10k_{}", None), ("− `@`", "v3_noat_{}", "v3_full10k_{}"), ("− swap", "v3_noswap_{}", "v3_full10k_{}"),
         ("− guía por gradiente", "v3_notarget_{}", "v3_full10k_{}")]
 for ds in sys.argv[1:] or ("cerr", "trt"):

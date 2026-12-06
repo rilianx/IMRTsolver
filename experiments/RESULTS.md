@@ -657,3 +657,28 @@ El piso 6000 se eligió mirando TRT003 (instancias de prueba): justificar como t
 
 Wilcoxon: TRT vs VT10+LP −0.1416 vs −0.1401 p=0.019; vs VT25 −0.1408 p=0.20. CERR vs VT10+LP p=1, vs VT25 p=0.22.
 Curvas de todas las versiones: `curve_final2_{cerr,trt}.png`.
+
+## Método final v3 y su ablación (`run_final_v3.sh`, `ablation_v3.py`)
+
+Método: FMO con VT (λ=3e-5), muestreo 10% con piso de N vóxeles, LP de niveles en el redondeo, + GS ILS.
+Piso calibrado en `bank_trt20.txt` (2 semillas, 50k): 3000 → −0.13965, 6000 → −0.13867, 10000 → −0.13957; se eligió
+**3000** (diferencias del orden del ruido del muestreo). FMO + redondeo: CERR 5.9 s (máx 7.0), TRT 4.0 s (máx 7.5).
+Ablación: 3 semillas, TRT sin TRT004; componentes de la FMO con 50k evaluaciones, del ILS con 10k (como la anterior).
+− muestreo: resultado previo (FMO completa vs 25%, equivalentes: p=0.50 CERR, p=0.16 TRT; 25% ~15× más rápida).
+
+| variante | CERR (14) | TRT (40) |
+|---|---|---|
+| **completo (50k)** | **−0.1526** | **−0.1409** |
+| − VT | −0.1499 (3/11, p=0.011) | −0.1337 (6/34, p=9e-8) |
+| − LP de niveles | −0.1519 (2/4, p=0.25) | −0.1392 (5/18, p=0.002) |
+| − piso (10% sin piso) | idéntico (todas >30k vóxeles) | −0.1401 (3/7, p=0.28) |
+| − inicio FMO (ILS uniforme, 50k) | −0.1164 (0/14, p=1e-4) | −0.1166 (1/39, p=4e-12) |
+| − ILS (FMO redondeada) | −0.1322 (0/14, p=1e-4) | −0.0910 (0/40, p=2e-12) |
+| **completo (10k)** | **−0.1500** | **−0.1357** |
+| − `@` | −0.1471 (0/14, p=1e-4) | −0.1298 (0/40, p=2e-12) |
+| − swap | −0.1438 (0/14, p=1e-4) | −0.1230 (0/40, p=2e-12) |
+| − guía por gradiente | −0.1393 (0/14, p=1e-4) | −0.1102 (0/40, p=2e-12) |
+
+(mejor/peor que el completo; Wilcoxon pareado por instancia.) Todos los componentes aportan salvo el piso, que puede
+omitirse del método (queda "muestreo 10%"). Curvas: `curve_final3_{cerr,trt}.png` (el método final domina a todas las
+versiones en todo instante; en TRT002 llega a −0.116 en ~60 s, lo que el ILS uniforme logra en ~500 s).
