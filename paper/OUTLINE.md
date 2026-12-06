@@ -1,5 +1,9 @@
 # Estructura del paper (nueva versión del Global Score)
 
+**Borrador en LaTeX: `paper/main.tex` (+ `refs.bib`, `figs/`, `tables/`; `latexmk -pdf main.tex`).** Método final v3:
+FMO con VT (λ=3e-5) sobre 10% de vóxeles, redondeo (regresión unimodal, k-means a 5 niveles, escalado, LP de niveles) y
+GS ILS (50k evaluaciones). Resultados en `experiments/RESULTS.md` (sección "Método final v3").
+
 Borrador de estructura. Cada tabla y figura indica el script que la genera y los datos (`experiments/results/`, no
 versionados; se regeneran con los `run_*.sh`). Detalle de cada experimento en `experiments/RESULTS.md`.
 
@@ -43,11 +47,11 @@ homogeneidad del PTV dentro de los límites clínicos (RTOG 0415, ICRU 83).
 ## 6. Results
 | # | Contenido | Script | Datos |
 |---|---|---|---|
-| Tabla 2 | GS final: z, ILS uniforme, FMO continua, FMO redondeada, FMO + ILS (CERR, TRT) | `fmo_table.py` | `fmo_ptv`, `fmo_ils_ptv_*`, `uni_ils_ptv_*`, `fm_f_*` |
-| Tabla 3 | Indicadores clínicos FMO + ILS vs z | `indicators.py`, `indicator_table.py` | `indicators_ptv_*.csv` |
-| Fig. 1 | DVH medios FMO + ILS vs z (CERR, TRT) | `indicators.py --png` | `dvh_ptv_*.png` |
-| Fig. 2 | Curva calidad-tiempo | `curve.py`, `plot_curve.py` | `curve_trt.csv` (rehacer con GS final) |
-| Tabla 4 | Ablación (componentes del ILS, inicio FMO, criterios `@`, HD, PTV) | `ablation_table.py` | `run_ablation_final.sh` |
+| Tabla 2 | GS final: z, ILS uniforme, FMO continua, FMO redondeada, método v3 (CERR, TRT) | `paper_table_methods.py` | `curvef_z_*`, `curvef_uni_*`, `fmo_ptv_cpu`, `fmo_v3`, `v3_full_*` |
+| Tabla 3 | Indicadores clínicos v3 vs z | `indicators.py --csv`, `paper_indicators_tex.py` | `v3_fm_*`, `fm_f_*` (`run_v3_fm.sh`) |
+| Fig. 1 | DVH medios v3 vs z (CERR, TRT) | `indicators.py --png` (PLOT_LANG=en) | `v3_fm_*`, `fm_f_*` |
+| Fig. 2 | Curvas calidad-tiempo (CERR; TRT por paciente) | `plot_curve.py`, `plot_curve_groups.py` (PLOT_LANG=en) | `curvef_z_*`, `curvel_uni_*`, `curvef_fmo_*`, `v3_full_*` |
+| Tabla 4 | Ablación v3 (VT, LP de niveles, inicio FMO, ILS, `@`, swap, gradiente) | `ablation_v3.py` | `run_final_v3.sh` |
 | Tabla 5 | Calibración de los pesos HD y PTV (banco) | `indicator_table.py` | `run_hd_sweep.sh`, `run_ptv_sweep.sh` |
 | Tabla 6 | Cota inferior vs mejor solución | `lower_bound.py` | prototipo CERR |
 | Tabla 7 | Comparación con el paper anterior (GS2, z) | `ablation_table.py` | CERR |
@@ -61,9 +65,9 @@ homogeneidad del PTV dentro de los límites clínicos (RTOG 0415, ICRU 83).
 
 ## 8. Conclusions
 
-## Pendientes antes de redactar
-- Ablación del método final (`run_ablation_final.sh`).
-- Curva calidad-tiempo con el GS final y FMO + ILS (incluye el tiempo de la FMO).
-- Tiempos limpios (sin otras corridas en paralelo).
+## Pendientes
+- Verificar las referencias marcadas VERIFY en `refs.bib` y la tabla de diferenciación con los trabajos del grupo.
+- Autores y afiliaciones; revista destino.
+- TRT004; segmentos/MU; caso público CORT.
 - Revisar la no monotonía del peso 1.0 del PTV.
 - Estado de TETCI-2026-0711 (confirmar con Guillermo) y decisión sobre TRT004.

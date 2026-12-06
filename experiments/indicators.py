@@ -93,7 +93,8 @@ if __name__ == "__main__":
         COLORS = ["#257de0", "#f47230"]; TEXT, GRID = "#1f1f1f", "#e3e3e3"
         grid = np.linspace(0, 90, 181)
         fig, axes = plt.subplots(1, 3, figsize=(10, 3.4), dpi=200, sharey=True)
-        for ax, (s, title) in zip(axes, [(2, "PTV"), (1, "Recto"), (0, "Vejiga")]):
+        EN = os.environ.get("PLOT_LANG") == "en"  # English labels (paper)
+        for ax, (s, title) in zip(axes, [(2, "PTV"), (1, "Rectum" if EN else "Recto"), (0, "Bladder" if EN else "Vejiga")]):
             for k, (R, lab) in enumerate([(A, labels[0]), (B, labels[1])]):
                 curves = np.array([np.mean([dvh(r[s], grid) for r in R[i]], axis=0) for i in common])
                 m = curves.mean(axis=0)
@@ -101,12 +102,12 @@ if __name__ == "__main__":
                 ax.fill_between(grid, np.percentile(curves, 10, axis=0), np.percentile(curves, 90, axis=0),
                                 color=COLORS[k], alpha=0.12, linewidth=0)
             ax.set_title(title, color=TEXT, fontsize=10, loc="left")
-            ax.set_xlabel("Dosis (Gy)", color=TEXT, fontsize=9)
+            ax.set_xlabel("Dose (Gy)" if EN else "Dosis (Gy)", color=TEXT, fontsize=9)
             ax.grid(color=GRID, linewidth=0.8); ax.set_axisbelow(True)
             for sp in ("top", "right"): ax.spines[sp].set_visible(False)
             for sp in ("left", "bottom"): ax.spines[sp].set_color("#9c9c9c")
             ax.tick_params(colors=TEXT, labelsize=8)
-        axes[0].set_ylabel("Volumen (%)", color=TEXT, fontsize=9)
+        axes[0].set_ylabel("Volume (%)" if EN else "Volumen (%)", color=TEXT, fontsize=9)
         axes[0].legend(frameon=False, fontsize=8, loc="lower left")
-        fig.suptitle(f"DVH promedio ({len(common)} instancias; banda: percentiles 10-90)", color=TEXT, fontsize=10, x=0.01, ha="left")
+        fig.suptitle(f"Mean DVH ({len(common)} instances; band: 10-90 percentiles)" if EN else f"DVH promedio ({len(common)} instancias; banda: percentiles 10-90)", color=TEXT, fontsize=10, x=0.01, ha="left")
         fig.tight_layout(); fig.savefig(png); print("figure:", png)
