@@ -2,7 +2,7 @@
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
-\providecommand{\paperversion}{v0.1}
+\providecommand{\paperversion}{v0.2}
 \ifdefined\kindle  % e-reader version (kindle.tex): small page, small margins
   \usepackage[paperwidth=5in,paperheight=7in,margin=0.25in]{geometry}
 \else
@@ -234,7 +234,7 @@ TRT: five prostate patients with 14 beam sets each; 20 instances (four per patie
 calibrations and the remaining 50 the test set. TRT004 is reported separately: its geometry makes the
 $D_{\max}$ and $D_{95}$ criteria nearly incompatible (with a uniform fluence $D_{\max}/D_{95}=1.38$ against
 1.08--1.13 for the other patients), and the tuned penalty baseline is not admissible in 20\% of its runs.
-\todo{TRT004 results.}
+
 
 \paragraph{Baselines.} (i) $z$: the quadratic penalty with lower and upper dose targets per structure, minimized by
 the same ILS, with its weights, targets and ILS parameters tuned by irace~\cite{lopezibanez2016} on the training bank
@@ -342,6 +342,16 @@ not part of the method. Voxel sampling itself was evaluated before adding these 
 equivalent quality, 15 times faster).
 
 \subsection{Clinical indicators}
+
+Since each method optimizes its own objective, a better GS alone could be expected. Table~\ref{tab:indicators}
+and Figure~\ref{fig:dvh} therefore compare indicators that neither method optimizes directly (\texttt{experiments/indicators.py}).
+The proposed plans reduce the mean rectum dose from 51.8 to 30.2~Gy (CERR) and from 41.2 to 28.7~Gy (TRT), and
+the mean bladder dose from 44.6 to 30.9~Gy and from 37.8 to 30.7~Gy; the rectum $V_{75}$ drops from 13.3\% to 5.0\%
+(CERR) and from 7.0\% to 5.2\% (TRT), and $V_{50}$--$V_{75}$ improve on almost every instance. The price is
+coverage margin: $D_{95}$ sits exactly at the 72.2~Gy threshold (the GS does not reward over-coverage), while $z$
+over-covers (73.8 and 72.9~Gy), so $D_{98}$ and $V_{95\%}$ are lower. PTV homogeneity is better on CERR (HI 0.05 vs.\
+0.07, $D_{2}$ 75.1 vs.\ 78.3~Gy) and equivalent on TRT (HI 0.11, $p=0.63$); on TRT $V_{107\%}$ is 0.8\% vs.\
+0.02\% ($p=0.07$) and bladder $V_{80}$ 0.7\% vs.\ 0.2\%, both far below the usual limits.
 
 \IfFileExists{tables/indicators.tex}{\input{tables/indicators.tex}}{\todo{Table of clinical indicators (proposed vs.\
 $z$) pending: \texttt{experiments/run\_v3\_fm.sh}.}}
