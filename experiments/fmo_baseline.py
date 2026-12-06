@@ -191,6 +191,7 @@ def sampled(mats, frac, seed=0):
 def one(args):
     inst, out_dir, time_limit, score_file, sample, sample_seed, ptv_full, unimodal_fmo, augment, tv_lam, level_lp, sample_min = args
     name = os.path.basename(inst)[:-4]
+    if os.environ.get("FMO_SKIP") and os.path.exists(os.path.join(out_dir, name + ".json")): return  # resume
     mats = LB.load(inst); P = mats[2]
     _, scores = G.load_scores(score_file)
     ev = lambda y: evaluate(scores, mats, y)

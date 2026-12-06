@@ -4,6 +4,7 @@
 # 10000 (best mean final GS); 2) ablation on the test sets (CERR 14, TRT test 50, 3 seeds, 50k evaluations), one
 # component removed at a time. Reused: curves0.1tvl_fmo_* (- floor), curvef_uni_* (- FMO start), json of the FMO (- ILS).
 cd "$(dirname "$0")/.."
+export FMO_SKIP=1   # resume: FMOs already computed are kept, campaign.py skips finished runs
 E="--evals=eval_functions/hd/gs_ils_ptv_0.5.txt,eval_functions/hd/gs_oar_ptv_0.5.txt"
 NOAT="--evals=eval_functions/hd/gs_ils_ptv_0.5_noat.txt,eval_functions/hd/gs_oar_ptv_0.5_noat.txt"
 C="--maxeval=50000 --of=1 --sf=0 --min-delta=1e-5 --perturbation-size=4"
