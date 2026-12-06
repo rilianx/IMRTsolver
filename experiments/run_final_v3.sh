@@ -2,12 +2,13 @@
 # Final method v3: FMO with total variation (lambda 3e-5), voxel sample 10% with a floor of N voxels, level LP in the
 # rounding, then GS ILS. 1) floor N calibrated on the TRT bank (20 instances, 2 seeds, 50k evaluations): 3000, 6000,
 # 10000 (best mean final GS); 2) ablation on the test sets (CERR 14, TRT test 50, 3 seeds, 50k evaluations), one
-# component removed at a time. Reused: curves0.1tvl_fmo_* (- floor), curvef_uni_* (- FMO start), json of the FMO (- ILS).
+# component removed at a time (FMO components with 50k evaluations, ILS components with 10k). Reused: curves0.1tvl_fmo_* (- floor), curvef_uni_* (- FMO start), json of the FMO (- ILS).
 cd "$(dirname "$0")/.."
 export FMO_SKIP=1   # resume: FMOs already computed are kept, campaign.py skips finished runs
 E="--evals=eval_functions/hd/gs_ils_ptv_0.5.txt,eval_functions/hd/gs_oar_ptv_0.5.txt"
 NOAT="--evals=eval_functions/hd/gs_ils_ptv_0.5_noat.txt,eval_functions/hd/gs_oar_ptv_0.5_noat.txt"
 C="--maxeval=50000 --of=1 --sf=0 --min-delta=1e-5 --perturbation-size=4"
+C10="${C/--maxeval=50000/--maxeval=10000}"
 ILS="--targeted --swap-candidates=11 --neighborhoods=aperture,intensity,swap --pr-neigh=0.2268,1.0,1.0 --climb-after=0.5"
 R=experiments/results; SC=eval_functions/hd/gs_oar_ptv_0.5.txt; B=experiments/bank_trt20.txt
 FMO="--scores $SC --sample 0.1 --tv 3e-5 --level-lp"
@@ -37,9 +38,10 @@ for s in cerr:experiments/cerr14.txt trt:experiments/trt_test50.txt; do
   run notv     $C $ILS $E "--initial-plan=$R/fmo_v3_notv/{inst}.plan"
   run nolp     $C $ILS $E "--initial-plan=$R/fmo_v3_nolp/{inst}.plan"
   run nosample $C $ILS $E "--initial-plan=$R/fmo_v3_nosample/{inst}.plan"
-  run noat     $C $ILS $NOAT "--initial-plan=$D/{inst}.plan"
-  run noswap   $C --targeted --neighborhoods=aperture,intensity --pr-neigh=0.2268,1.0 --climb-after=0.5 $E "--initial-plan=$D/{inst}.plan"
-  run notarget $C --neighborhoods=aperture,intensity --pr-neigh=0.2268,1.0 $E "--initial-plan=$D/{inst}.plan"
+  run full10k  $C10 $ILS $E "--initial-plan=$D/{inst}.plan"     # ILS components: 10 000 evaluations (as the previous ablation)
+  run noat     $C10 $ILS $NOAT "--initial-plan=$D/{inst}.plan"
+  run noswap   $C10 --targeted --neighborhoods=aperture,intensity --pr-neigh=0.2268,1.0 --climb-after=0.5 $E "--initial-plan=$D/{inst}.plan"
+  run notarget $C10 --neighborhoods=aperture,intensity --pr-neigh=0.2268,1.0 $E "--initial-plan=$D/{inst}.plan"
 done
 rm -rf output
 echo v3 done
