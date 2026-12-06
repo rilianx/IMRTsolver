@@ -25,6 +25,7 @@ if "--col" in args:  # GS value column (only admissible values count): 7 = gs_oa
 xlog = "--xlog" in args; args = [a for a in args if a != "--xlog"]
 xlabel = "Tiempo de CPU de la búsqueda (s)"
 if "--xlabel" in args: xlabel = args[args.index("--xlabel")+1]; args = [a for a in args if a not in ("--xlabel", xlabel)]
+EN = os.environ.get("PLOT_LANG") == "en"  # English labels (paper)
 band = "--band" in args; args = [a for a in args if a != "--band"]
 out = args[0]
 series = [a.split("=", 1) for a in args[1:]]
@@ -50,7 +51,7 @@ for i, (name, label) in enumerate(series):
             h = 1.96 * st.stdev(v) / len(v) ** 0.5; m = st.mean(v); lo_.append(m - h); hi_.append(m + h)
         ax.fill_between(xs, lo_, hi_, color=COLORS[i], alpha=0.18, linewidth=0)
 ax.set_xlabel(xlabel, color=TEXT, fontsize=9)
-ax.set_ylabel("GS promedio (menor es mejor)", color=TEXT, fontsize=9)
+ax.set_ylabel("Mean GS (lower is better)" if EN else "GS promedio (menor es mejor)", color=TEXT, fontsize=9)
 ax.set_title(title, color=TEXT, fontsize=10, loc="left")
 ax.tick_params(colors=TEXT, labelsize=8)
 ax.legend(frameon=False, fontsize=8, loc="upper right")

@@ -11,6 +11,7 @@ import sys, os, json, statistics as st
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import curve
 import matplotlib
+EN = os.environ.get("PLOT_LANG") == "en"  # English labels (paper)
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
@@ -55,7 +56,7 @@ for ax, g in zip(axes.flat, groups):
             ax.plot(xs, ys, color=COLORS[c_], linewidth=1.8, marker="o", markersize=3, label=label)
             ax.fill_between(xs, lo, hi, color=COLORS[c_], alpha=0.18, linewidth=0)
     ninst = len({i for R, _ in data.values() for i in R if i.startswith(g)})
-    ax.set_xscale("log"); ax.set_title(f"{g} ({ninst} instancias)", fontsize=9, color=TEXT, loc="left")
+    ax.set_xscale("log"); ax.set_title(f"{g} ({ninst} instances)" if EN else f"{g} ({ninst} instancias)", fontsize=9, color=TEXT, loc="left")
     ax.tick_params(labelsize=7, colors=TEXT); ax.grid(axis="y", color=GRID, linewidth=0.7); ax.set_axisbelow(True)
     for s in ("top", "right"): ax.spines[s].set_visible(False)
     for s in ("left", "bottom"): ax.spines[s].set_color("#9c9c9c")
@@ -63,6 +64,6 @@ for ax in list(axes.flat)[n:]: ax.axis("off")
 h, l = axes[0][0].get_legend_handles_labels()
 fig.legend(h, l, loc="upper right", ncol=len(series), frameon=False, fontsize=8)
 fig.suptitle(title or "", x=0.01, ha="left", fontsize=10, color=TEXT)
-fig.supxlabel("Tiempo de CPU total (s, escala log; FMO+ILS incluye la FMO)", fontsize=8, color=TEXT)
-fig.supylabel("GS promedio (menor es mejor)", fontsize=8, color=TEXT)
+fig.supxlabel("Total CPU time (s, log scale; FMO + ILS includes the FMO)" if EN else "Tiempo de CPU total (s, escala log; FMO+ILS incluye la FMO)", fontsize=8, color=TEXT)
+fig.supylabel("Mean GS (lower is better)" if EN else "GS promedio (menor es mejor)", fontsize=8, color=TEXT)
 fig.tight_layout(rect=(0, 0, 1, 0.95)); fig.savefig(out); print("ok", out, groups)

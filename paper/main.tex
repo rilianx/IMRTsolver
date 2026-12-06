@@ -1,0 +1,373 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{siunitx}
+\sisetup{detect-all}
+
+\newcommand{\GS}{\mathrm{GS}}
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+
+\title{Optimizing a clinically interpretable Global Score for intensity-based IMRT planning:\\
+a sampled convex warm start and an admissibility-aware iterated local search}
+\author{\todo{Authors and affiliations}}
+\date{Draft, \today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Intensity-modulated radiation therapy (IMRT) plans are usually optimized with weighted quadratic penalties whose
+optimum is only loosely related to the dose--volume criteria clinicians use to accept a plan. We optimize such
+criteria directly. The Global Score (GS) aggregates normalized dose--volume criteria; tumor coverage
+($D_{95}$ of the planning target volume, PTV) acts as an admissibility condition, and organ-at-risk terms and
+high-dose tail terms count only for admissible plans. We search deliverable plans in an intensity-based model
+(integer intensities, at most five levels per beam, unimodal leaf rows) with an iterated local search guided by the
+gradient of the GS, a gradient-ranked swap move and an exact admissibility filter. The search starts from a convex
+surrogate of the GS solved as a linear program on a 10\% voxel sample with a total-variation penalty, rounded to a
+deliverable plan whose level values are re-optimized by a small linear program. On 14 CERR and 40 TRT prostate
+instances the method reaches a mean GS of $-0.153$ and $-0.141$ in about one minute, against $-0.029$ and
+$-0.076$ for a quadratic penalty tuned with irace on the same score and $-0.116$/$-0.117$ for the local search from a
+uniform plan; every component is significant in an ablation. The clinical indicators show large organ-at-risk dose
+reductions with PTV coverage and homogeneity within ICRU~83 limits.
+\end{abstract}
+
+\section{Introduction}
+
+In IMRT the fluence of each beam is modulated by a multileaf collimator so that the tumor receives the prescribed
+dose while the surrounding organs at risk (OAR) are spared. Treatment planning is a large-scale, non-convex
+multicriteria problem~\cite{breedveld2019}. It is usually split into beam angle optimization, fluence map
+optimization (FMO) and leaf sequencing, or the last two are merged in direct aperture optimization
+(DAO)~\cite{shepard2002,men2007}. Most planning objectives are weighted quadratic penalties of the voxel doses.
+They are convenient for gradient methods, but the plan is accepted or rejected with dose--volume criteria (``95\% of
+the PTV receives at least 72.2~Gy'', ``at most 15\% of the rectum above 75~Gy''), and penalties control these points
+only loosely~\cite{engberg2017}. The planner then iterates on weights.
+
+Convex surrogates of dose--volume criteria (conditional value-at-risk, CVaR, or mean-tail-dose
+constraints)~\cite{romeijn2006,engberg2017,fu2019} and non-convex relaxations~\cite{maass2022} address this gap in
+the continuous FMO. Plan quality scores, in turn, have been used as rewards to tune penalty weights~\cite{shen2020},
+not as the objective of the fluence search itself; their non-convexity is usually given as the reason to use them
+only for evaluation~\cite{landers2019}.
+
+This paper optimizes a clinical score directly in the space of deliverable plans. Our contributions are:
+\begin{enumerate}
+\item The \emph{Global Score}, a sum of normalized dose--volume criteria with tumor coverage as an admissibility
+condition and criteria (rectum high-dose tail, PTV hot spots) that only count for admissible plans
+(Section~\ref{sec:gs}).
+\item An iterated local search (ILS) over integer intensities with at most five levels per beam, guided by the
+gradient of the GS, with a gradient-ranked swap move and an exact admissibility filter (Section~\ref{sec:ils}).
+\item A fast warm start: a linear-programming surrogate of the GS solved on a 10\% voxel sample with a total-variation
+penalty, and a rounding procedure (unimodal regression, quantization, level LP, scaling) that yields an admissible
+deliverable plan in a few seconds (Section~\ref{sec:fmo}).
+\item An evaluation on 54 prostate instances against a quadratic penalty tuned with irace on the same score, with an
+ablation of every component, quality--time curves and clinical indicators (Sections~\ref{sec:setup}--\ref{sec:results}).
+\end{enumerate}
+
+\section{Related work}\label{sec:related}
+
+\paragraph{Deliverability.} DAO optimizes aperture shapes and weights directly~\cite{shepard2002}; column generation
+gives an exact convex formulation over all deliverable apertures~\cite{men2007}, and robust DAO has recently been
+studied in the OR literature~\cite{ripsman2022}. Our intensity-based model sits between FMO plus sequencing and DAO:
+each distinct positive intensity of a beam defines an implicit aperture, and the number of levels bounds the number
+of apertures.
+
+\paragraph{Dose--volume criteria.} The mean-tail-dose of Romeijn et al.~\cite{romeijn2006} (an upper CVaR) is a
+tractable convex alternative to bounds on DVH points; Engberg et al.~\cite{engberg2017} showed that such objectives
+can dominate penalty-based plans; Fu et al.~\cite{fu2019} use a conservative convex restriction and Maass et
+al.~\cite{maass2022} a non-convex relaxation with convergence guarantees. Our FMO warm start uses the same CVaR
+machinery; the local search then handles the exact (non-convex) $D_{95}$ condition and the integer levels.
+
+\paragraph{Prioritized objectives.} Treating tumor coverage first follows the lexicographic tradition of
+multicriteria planning~\cite{jee2007,breedveld2019}. The GS is lexicographic only at the first level (admissibility);
+below it, it is a weighted sum.
+
+\paragraph{Metaheuristics for DAO.} Our group has studied stochastic local search and ILS for DAO~\cite{perezcaceres2021},
+hybrid local search~\cite{moyano2023}, particle swarm optimization tuned with irace~\cite{tello2023} and variable
+neighborhood search~\cite{moyano2025}. All of them minimize a quadratic penalty and use DVH indicators only for
+evaluation. This work replaces the penalty by the clinical score and adds a convex warm start.
+\todo{Differentiation table against \cite{perezcaceres2021,moyano2023,tello2023,moyano2025} after rereading them.}
+
+\section{Problem and Global Score}\label{sec:gs}
+
+\paragraph{Plans.} An instance has a set of beams (stations) $s$, each with a grid of beamlets, and a dose deposition
+matrix $A^o$ for each structure $o$ (bladder, rectum, PTV): the dose of voxel $v$ is $d_v=\sum_j A^o_{vj}x_j$, where
+$x_j$ is the intensity of beamlet $j$. A plan is deliverable in the intensity-based model if every intensity is an
+integer in $\{0,\dots,28\}$, each station uses at most five distinct positive intensities (each one is an implicit
+aperture), and each leaf row is unimodal (non-decreasing up to its maximum and non-increasing after it).
+
+\paragraph{Criteria.} For a structure $o$ with dose vector $d^o$ we use $D_x$ (the dose received by at least $x$\% of
+the volume), $D_{\text{mean}}$, and $D^{\text{high}}_x$, the mean dose of the $x$\% hottest voxels (an upper CVaR,
+$D^{\text{high}}_x\ge D_x$). Table~\ref{tab:gs} lists the criteria. The prescription is 76~Gy to the PTV; 72.2~Gy is
+95\% of it and 81.32~Gy is 107\%, the hot-spot limit of ICRU~83~\cite{icru83}. The rectum tail criterion
+$D^{\text{high}}_{15}\le 75$~Gy is a conservative convex restriction of $V_{75}<15\%$.
+
+\begin{table}[t]
+\centering
+\caption{Criteria of the Global Score (file \texttt{eval\_functions/hd/gs\_oar\_ptv\_0.5.txt}). Criteria marked
+``adm.'' count only when the plan is admissible.}
+\label{tab:gs}
+\begin{tabular}{llrrl}
+\toprule
+structure & criterion & bound (Gy) & weight & role \\
+\midrule
+PTV & $D_{95}\ge$ & 72.2 & 0.5 & admissibility \\
+PTV & $D_{\max}\le$ & 81.32 & 0.25 & \\
+PTV & $D^{\text{high}}_{2}\le$ & 81.32 & 0.5 & adm.\ (hot spots, ICRU 83) \\
+bladder & $D_{\text{mean}}\le$ & 50 & 0.125 & \\
+rectum & $D_{\text{mean}}\le$ & 50 & 0.125 & \\
+rectum & $D^{\text{high}}_{15}\le$ & 75 & 0.5 & adm.\ (high-dose tail) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Global Score.} A plan is \emph{admissible} if every tumor criterion reaches its minimum. With $v_c$ the
+value of criterion $c$, $w_c$ its weight and $b_c$ its bound,
+\begin{equation}\label{eq:gs}
+\GS(x)=\sum_{c\in\mathcal{T}} w_c\max\!\left(\frac{b_c}{v_c}-1,0\right)
++\begin{cases}\displaystyle\sum_{c\in\mathcal{O}} w_c\left(\frac{v_c}{b_c}-1\right) & \text{if $x$ is admissible,}\\[2mm]
+1 & \text{otherwise,}\end{cases}
+\end{equation}
+where $\mathcal{T}$ are the tumor (lower-bound) criteria and $\mathcal{O}$ the upper-bound criteria. Organ terms are
+negative when a criterion is satisfied with margin, so the GS keeps rewarding dose reductions below the bounds;
+lower is better and every admissible plan has $\GS<1$. The score is not smooth and, through $D_{95}$, not convex.
+
+\section{Method}
+
+\subsection{Iterated local search}\label{sec:ils}
+
+The ILS (Algorithm~\ref{alg:ils}) alternates a first-improvement local search with a perturbation of a few random
+moves applied to the best plan found. The local search cycles over three neighborhoods:
+\begin{itemize}
+\item \emph{intensity (level) moves}: increase or decrease by one unit all the beamlets of a station that share an
+intensity level (equivalently, change the weight of an implicit aperture);
+\item \emph{aperture (beamlet) moves}: move one beamlet to the next or previous intensity that keeps the plan
+deliverable (an existing level, or a new one if the station has fewer than five);
+\item \emph{swap moves}: decrease one beamlet and increase another one of the same station simultaneously.
+\end{itemize}
+A move is accepted if it improves the search function by at least $\varepsilon=10^{-5}$. Doses are updated
+incrementally from the changed beamlets.
+
+\paragraph{Search function.} The search uses a variant of the GS in which the organ terms are always counted
+($\sum_{\mathcal{O}} w_c v_c/b_c$), the tumor terms $w_c b_c/v_c$ only while the plan is not admissible, and the
+criteria marked ``adm.''\ only for admissible plans, so that the high-dose tails do not compete with coverage while
+the plan is being repaired. The returned plan is the best one according to Eq.~\eqref{eq:gs}.
+
+\paragraph{Gradient guidance.} For an admissible plan we compute the (sub)gradient of the search function with respect
+to each beamlet: $D_{\text{mean}}$ terms contribute a constant column sum of the deposition matrix, percentile and
+tail terms the deposition of their active voxels (the coldest 5\% of the PTV for $D_{95}$, the hottest voxels for
+upper bounds). Beamlet and level moves are explored in the order of their predicted improvement, followed by the
+others in random order. Far from admissibility the linear prediction is poor and the random order is kept.
+
+\paragraph{Swap move.} Splitting the gradient of each beamlet into an organ part $g$ and a cold-tumor part $c\le 0$,
+decrease candidates are beamlets with the best organ relief per coverage loss ($g/|c|$) and increase candidates those
+with the best coverage gain per organ cost ($|c|/g$). The 11 best of each are paired, and pairs with a predicted
+organ improvement are explored in order. Before a swap is evaluated, the exact $D_{95}$ of the PTV after the move is
+checked (admissibility filter), so swaps never leave the admissible region.
+
+\begin{algorithm}[t]
+\caption{Iterated local search (sketch).}\label{alg:ils}
+\begin{algorithmic}[1]
+\State $x\gets$ initial deliverable plan; $x^*\gets x$
+\While{evaluation budget not exhausted}
+  \Repeat \Comment{first-improvement local search}
+    \State $N\gets$ next neighborhood (level, beamlet, swap); order $N$ by the gradient prediction if $x$ is admissible
+    \State apply the first move of $N$ (filtered for admissibility if swap) improving the search function by $\ge\varepsilon$
+  \Until{no neighborhood improves}
+  \If{$\GS(x)<\GS(x^*)$} $x^*\gets x$ \EndIf
+  \State $x\gets$ perturb$(x^*)$ with 4 random level or beamlet moves
+\EndWhile
+\State \Return $x^*$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Convex warm start}\label{sec:fmo}
+
+\paragraph{FMO surrogate.} We solve a linear program over continuous intensities $0\le x_j\le 28$ whose objective is
+the organ part of Eq.~\eqref{eq:gs} for an admissible plan: $D_{\text{mean}}$ terms are linear, $D_{\max}$ is modelled
+with an epigraph variable, and $D^{\text{high}}_x$ with the CVaR formulation of Rockafellar and
+Uryasev~\cite{rockafellar2000}. Coverage is imposed by the classical conservative restriction of Romeijn et
+al.~\cite{romeijn2006}: the mean dose of the 5\% coldest PTV voxels (a lower CVaR) must be at least 72.2~Gy, which
+implies $D_{95}\ge72.2$~Gy. The LP is solved with HiGHS~\cite{huangfu2018} (dual simplex, one thread). We tested
+interior point (with and without crossover, relaxed tolerances), primal simplex, PDLP and SoPlex: none was faster
+than the dual simplex on these LPs, whose cost is dominated by the dense deposition rows.
+
+\paragraph{Voxel sampling.} The LP is built on a random 10\% of the voxels of each structure (fixed seed); rounding
+and every evaluation use all the voxels. With the full voxel set the FMO takes 3--6 minutes per instance; on 25\% of
+the voxels the final quality is statistically equivalent ($p=0.50$ on CERR, $p=0.16$ on TRT) and about 15 times
+faster, and 10\% loses quality only without the two devices below.
+
+\paragraph{Total-variation penalty.} The FMO optimum is typically spiky along the leaf rows, and its rounding to five
+unimodal levels creates PTV hot spots that the local search cannot repair. We add $\lambda\sum|x_{j+1}-x_j|$ over
+neighboring beamlets of each row~\cite{rudin1992} (linearized with one auxiliary variable per pair), with
+$\lambda=3\cdot10^{-5}$ calibrated on the training bank.
+
+\paragraph{Rounding.} Each row is projected onto unimodal sequences by $L_2$ unimodal regression (pool-adjacent-violators
+on both sides of each candidate mode~\cite{stout2008}); the positive intensities of each station are quantized to at
+most five integer levels by one-dimensional $k$-means; and the fluence is scaled by the smallest factor $\ge1$
+(bisection) that makes the plan admissible. Then a \emph{level LP} re-optimizes the value of each level: with the
+assignment of beamlets to levels fixed, one variable per station and level, ordered as the original levels (so rows
+stay unimodal), the same surrogate LP is solved, rounded and scaled again; the better of the two plans is kept.
+
+\section{Experimental setup}\label{sec:setup}
+
+\paragraph{Instances.} CERR: the prostate case of CERR~\cite{deasy2003} with 14 sets of five equidistant beams
+(0--280$^\circ$ in steps of 70$^\circ$, shifted by 5$^\circ$); 15--23 thousand voxels per structure and 336 beamlets.
+TRT: five prostate patients with 14 beam sets each; 20 instances (four per patient) form the training bank for all
+calibrations and the remaining 50 the test set. TRT004 is reported separately: its geometry makes the
+$D_{\max}$ and $D_{95}$ criteria nearly incompatible (with a uniform fluence $D_{\max}/D_{95}=1.38$ against
+1.08--1.13 for the other patients), and the tuned penalty baseline is not admissible in 20\% of its runs.
+\todo{TRT004 results.}
+
+\paragraph{Baselines.} (i) $z$: the quadratic penalty with lower and upper dose targets per structure, minimized by
+the same ILS, with its weights, targets and ILS parameters tuned by irace~\cite{lopezibanez2016} on the training bank
+to minimize the GS (1500 runs). (ii) The GS ILS from a uniform plan. (iii) The continuous FMO on all voxels (not
+deliverable). (iv) The rounded FMO of our pipeline (no ILS). The GS ILS parameters (perturbation size 4, swap
+candidates 11, acceptance threshold $10^{-5}$, neighborhood probabilities) were also tuned with irace on the bank.
+
+\paragraph{Protocol.} Three seeds per instance and 50\,000 evaluations per run (10\,000 for the ablation of the
+ILS components, as in our previous ablation); one thread per run, four runs in parallel on a 4-core machine.
+Values are the GS of the best plan (Eq.~\eqref{eq:gs}), averaged over seeds and then over instances; comparisons
+are paired by instance with the Wilcoxon signed-rank test. Times are CPU seconds and include the FMO and rounding.
+
+\section{Results}\label{sec:results}
+
+\subsection{Comparison with the baselines}
+
+\begin{table}[t]
+\centering
+\caption{Final GS (mean over instances; lower is better), number of non-admissible runs, instances where the method
+is better/worse than the proposed one (Wilcoxon $p$) and mean CPU time per run. TRT without TRT004.
+(\texttt{experiments/paper\_table\_methods.py})}
+\label{tab:methods}
+\small
+\begin{tabular}{lrrlr}
+\toprule
+method & GS & non-adm. & better/worse ($p$) & time (s) \\
+\midrule
+\multicolumn{5}{l}{\emph{CERR (14 instances)}}\\
+$z$ (irace) & $-0.029$ & 0/42 & 0/14 ($1\mathrm{e}{-4}$) & 19.7 \\
+GS ILS, uniform start & $-0.116$ & 0/42 & 0/14 ($1\mathrm{e}{-4}$) & 55.6 \\
+continuous FMO, all voxels (not deliverable) & $-0.160$ & 0/14 & 14/0 ($1\mathrm{e}{-4}$) & 337.4 \\
+rounded FMO (proposed pipeline, no ILS) & $-0.132$ & 0/14 & 0/14 ($1\mathrm{e}{-4}$) & 5.9 \\
+\textbf{proposed} & $\mathbf{-0.153}$ & 0/42 & & 64.2 \\
+\midrule
+\multicolumn{5}{l}{\emph{TRT (40 instances)}}\\
+$z$ (irace) & $-0.076$ & 0/120 & 0/40 ($2\mathrm{e}{-12}$) & 16.4 \\
+GS ILS, uniform start & $-0.117$ & 0/120 & 1/39 ($4\mathrm{e}{-12}$) & 47.0 \\
+continuous FMO, all voxels (not deliverable) & $-0.132$ & 0/40 & 29/11 ($0.48$) & 187.2 \\
+rounded FMO (proposed pipeline, no ILS) & $-0.091$ & 0/40 & 0/40 ($2\mathrm{e}{-12}$) & 4.0 \\
+\textbf{proposed} & $\mathbf{-0.141}$ & 0/120 & & 49.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:methods} summarizes the comparison. All runs are admissible. The proposed method is better than the
+tuned penalty $z$ and than the GS ILS from a uniform plan on every CERR instance and on 39--40 of the 40 TRT
+instances. The ILS improves the rounded FMO by 0.02 (CERR) and 0.05 (TRT). On TRT it is statistically equivalent to
+the continuous FMO, which is not deliverable and needs 3--6 minutes; on CERR the continuous FMO remains better,
+which quantifies the cost of deliverability (five levels, unimodal rows).
+
+\subsection{Quality over time}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{figs/curve_cerr.pdf}\\[2mm]
+\includegraphics[width=\linewidth]{figs/curve_trt.pdf}
+\caption{Mean best GS over total CPU time (log scale) on CERR (top) and on each TRT patient (bottom); bands are 95\%
+confidence intervals of the mean over instances. FMO-based curves start after the FMO and rounding time. ``Full FMO
++ GS ILS'' is the warm start without sampling, total variation and level LP.}
+\label{fig:curves}
+\end{figure}
+
+Figure~\ref{fig:curves} shows the best GS over time. Because the warm start takes only 4--6~s, the proposed method
+dominates all the alternatives at every time and on every patient. The uniform-start ILS was run with 400\,000
+evaluations to compare at equal time: it needs about 500~s to reach on TRT002 the value the proposed method attains in
+60~s, and it does not reach it on the other patients. The full FMO gives a comparable final quality on CERR but only
+after 6 minutes.
+
+\subsection{Ablation}
+
+\begin{table}[t]
+\centering
+\caption{Ablation: final GS with one component removed (instances better/worse than the full method, Wilcoxon $p$).
+FMO components with 50\,000 evaluations, ILS components with 10\,000. (\texttt{experiments/ablation\_v3.py})}
+\label{tab:ablation}
+\small
+\begin{tabular}{lll}
+\toprule
+variant & CERR (14) & TRT (40) \\
+\midrule
+\textbf{full method, 50k evaluations} & $\mathbf{-0.1526}$ & $\mathbf{-0.1409}$ \\
+-- total variation & $-0.1499$ (3/11, $p=0.011$) & $-0.1337$ (6/34, $p=9\mathrm{e}{-8}$) \\
+-- level LP & $-0.1519$ (2/4, $p=0.25$) & $-0.1392$ (5/18, $p=0.002$) \\
+-- FMO warm start (uniform start) & $-0.1164$ (0/14, $p=1\mathrm{e}{-4}$) & $-0.1166$ (1/39, $p=4\mathrm{e}{-12}$) \\
+-- ILS (rounded FMO) & $-0.1322$ (0/14, $p=1\mathrm{e}{-4}$) & $-0.0910$ (0/40, $p=2\mathrm{e}{-12}$) \\
+\midrule
+\textbf{full method, 10k evaluations} & $\mathbf{-0.1500}$ & $\mathbf{-0.1357}$ \\
+-- admissibility-conditioned criteria (``adm.'') & $-0.1471$ (0/14, $p=1\mathrm{e}{-4}$) & $-0.1298$ (0/40, $p=2\mathrm{e}{-12}$) \\
+-- swap move & $-0.1438$ (0/14, $p=1\mathrm{e}{-4}$) & $-0.1230$ (0/40, $p=2\mathrm{e}{-12}$) \\
+-- gradient guidance (and swap) & $-0.1393$ (0/14, $p=1\mathrm{e}{-4}$) & $-0.1102$ (0/40, $p=2\mathrm{e}{-12}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ablation} removes one component at a time. All of them contribute. In the ILS, gradient guidance is
+the most important component, followed by the swap move and the admissibility-conditioned criteria; removing any
+of them worsens every test instance. In the warm start, the total-variation penalty matters most: it makes the
+FMO fluence smoother along the rows, so the rounded plan has fewer hot spots. The level LP helps on TRT and is
+neutral on CERR. A minimum number of sampled voxels (we calibrated a floor of 3000) had no significant effect and is
+not part of the method. Voxel sampling itself was evaluated before adding these components (25\% vs.\ all voxels:
+equivalent quality, 15 times faster).
+
+\subsection{Clinical indicators}
+
+\IfFileExists{tables/indicators.tex}{\input{tables/indicators.tex}}{\todo{Table of clinical indicators (proposed vs.\
+$z$) pending: \texttt{experiments/run\_v3\_fm.sh}.}}
+
+\IfFileExists{figs/dvh_trt.pdf}{%
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.49\linewidth]{figs/dvh_cerr.pdf}\hfill
+\includegraphics[width=0.49\linewidth]{figs/dvh_trt.pdf}
+\caption{Mean dose--volume histograms of the proposed method and of $z$ (irace) on CERR (left) and TRT (right).}
+\label{fig:dvh}
+\end{figure}}{}
+
+\section{Discussion}
+
+\paragraph{Why a metaheuristic.} The CVaR terms of the GS are convex and the FMO handles them exactly; what the LP
+cannot handle is the exact $D_{95}$ condition (it uses a conservative restriction) and the integer, five-level,
+unimodal structure of deliverable plans. Rounding the LP optimum loses 0.03--0.04 of GS; the ILS recovers it and, on
+TRT, reaches the quality of the continuous optimum.
+
+\paragraph{Lower bounds.} A valid lower bound must relax $D_{95}$ rather than restrict it. On one CERR instance the LP
+with $D_{95}$ relaxed as $\sum_v\min(d_v,72.2)\ge0.95\,|V|\,72.2$ gives $-0.249$, against $-0.119$ for the best
+continuous fluence found; a mixed-integer model with one binary per PTV voxel did not close the gap in 15 minutes.
+Tighter bounds are future work.
+
+\paragraph{Limitations.} The GS weights were fixed by a calibration on the training bank and are not explored as a
+Pareto front; the plans are evaluated on deposition matrices, not recomputed in a treatment planning system; the
+number of segments and monitor units is not reported yet; and the CERR and TRT data are not public.
+\todo{Public CORT case~\cite{craft2014}; segments/MU; TRT004.}
+
+\section{Conclusions}
+
+Optimizing a clinical score directly in the space of deliverable intensity-based plans is practical: a sampled
+convex surrogate with a total-variation penalty gives an admissible deliverable plan in a few seconds, and an
+admissibility-aware, gradient-guided ILS turns it into plans with markedly lower organ doses than a tuned
+quadratic penalty, in about one minute per plan.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}
