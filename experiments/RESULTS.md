@@ -758,3 +758,8 @@ admisibles: -0.131 vs -0.029. Segmentos 47 / 44 (vs ≤25), MU 112 / 126 (vs 81 
 Indicadores (indicators_matradv3_*.csv): Dmean recto 30.6 vs 30.2 (CERR, p=0.10), 26.6 vs 28.7 (TRT, matRad mejor);
 V50-V70 recto menores con matRad; propuesto con muchos menos puntos calientes (PTV V107 8.8% vs 0.8% TRT, Dmax 86.9 vs
 79.5) y menores V75/V80 de recto y vejiga.
+
+## Arranque del ILS desde la FMO cuadrática (run_quadstart.sh) — no ejecutado
+
+Prueba en TRT001_01: FMO cuadrática (élite 58) + nuestro redondeo da −0.037, frente a −0.081 de la LP con CVaR
+redondeada. Por ser peor el punto de partida, se decidió no correr la campaña (el script queda para referencia).
