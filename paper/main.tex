@@ -385,6 +385,17 @@ $z$) pending: \texttt{experiments/run\_v3\_fm.sh}.}}
 \label{fig:dvh}
 \end{figure}}{}
 
+\paragraph{Deliverability.} In the IBO model each station has at most five intensity levels and unimodal rows, so
+a plan is delivered in step-and-shoot as nested segments, one per distinct positive level, and its monitor units
+are proportional to the sum over stations of the maximum intensity. We reran $z$ and the proposed method with the
+same seeds saving the final plans (the runs are deterministic and reproduce the original results exactly;
+\texttt{experiments/run\_plans.sh}, \texttt{plan\_stats.py}). The proposed plans use slightly fewer segments
+(22.5 vs.\ 24.5 of at most 25 on CERR, 24.5 vs.\ 24.9 on TRT, $p<0.001$) with smaller openings (25.6 vs.\ 34.9
+beamlets per segment on CERR, 25.8 vs.\ 29.3 on TRT). Their monitor units are equivalent on CERR (80.6 vs.\ 80.3
+intensity units, $p=1.0$) and 10\% higher on TRT (92.8 vs.\ 84.1, $p<10^{-5}$): the OAR sparing is obtained with
+more modulated, smaller segments. The $D_{50}\ge76$~Gy variant of Section~\ref{sec:coverage} gives the same figures
+(22.3 segments and 80.5 units on CERR, 24.6 and 93.4 on TRT).
+
 \subsection{Matched coverage}\label{sec:coverage}
 
 The proposed plans meet $D_{95}=72.2$~Gy exactly and have a lower median PTV dose than those of $z$, so part of
@@ -423,8 +434,10 @@ Tighter bounds are future work.
 
 \paragraph{Limitations.} The GS weights were fixed by a calibration on the training bank and are not explored as a
 Pareto front; the plans are evaluated on deposition matrices, not recomputed in a treatment planning system; the
-number of segments and monitor units is not reported yet; and the CERR and TRT data are not public.
-\todo{Public CORT case~\cite{craft2014}; segments/MU; TRT004.}
+monitor units are measured in intensity units of the model; only the bladder, the rectum and the PTV are
+delineated, so other organs (femoral heads, healthy tissue, integral dose) are not evaluated; and the CERR and TRT
+data are not public.
+\todo{Public CORT prostate case~\cite{craft2014} with more organs.}
 
 \section{Conclusions}
 

@@ -704,3 +704,15 @@ Indicadores z2 → v3d50 (indicators_v3d50z2_*.csv; tabla paper/tables/coverage.
 - V75 recto 11.0 → 10.4 (CERR), 4.9 → 5.5 (TRT, peor); V75 vejiga 12.7 vs 13.1 (p=0.54), 18.3 → 17.1.
 - Recto V70 TRT 10.3 → 11.8 (peor). D98 69.8 vs 71.0 (CERR), 69.3 vs 70.2 (TRT).
 - Respecto de v3: subir D50 a 76 baja aún más la Dmean (30.2 → 28.6) pero sube V75 recto/vejiga (5.0 → 10.4, 6.8 → 13.1 en CERR).
+
+## Segmentos y MU (run_plans.sh, plan_stats.py)
+
+Reejecución de z2, v3_fm y v3d50 guardando el plan final (--plan); el solver es determinista: los 486 conv coinciden
+con los originales. Segmentos = niveles positivos distintos por estación (filas unimodales: verificado en todos);
+MU = suma del máximo por estación (unidades de intensidad). TRT sin TRT004.
+
+| | CERR z2 | CERR v3 | CERR v3d50 | TRT z2 | TRT v3 | TRT v3d50 |
+|---|---|---|---|---|---|---|
+| segmentos (máx 25) | 24.5 | 22.5 | 22.3 | 24.9 | 24.5 | 24.6 |
+| MU | 80.3 | 80.6 (p=1.0) | 80.5 | 84.1 | 92.8 (p=2e-6) | 93.4 |
+| apertura media (beamlets) | 34.9 | 25.6 | 25.8 | 29.3 | 25.8 | 26.2 |
