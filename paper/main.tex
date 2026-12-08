@@ -70,9 +70,12 @@ only loosely~\cite{engberg2017}. The planner then iterates on weights.
 
 Convex surrogates of dose--volume criteria (conditional value-at-risk, CVaR, or mean-tail-dose
 constraints)~\cite{romeijn2006,engberg2017,fu2019} and non-convex relaxations~\cite{maass2022} address this gap in
-the continuous FMO. Plan quality scores, in turn, have been used as rewards to tune penalty weights~\cite{shen2020},
-not as the objective of the fluence search itself; their non-convexity is usually given as the reason to use them
-only for evaluation~\cite{landers2019}.
+the continuous FMO. Plan quality scores, in turn, are mostly used to evaluate plans~\cite{ventura2016,ventura2020}
+or as rewards to tune penalty weights~\cite{shen2020}; their non-convexity is usually given as the reason not to
+optimize them directly~\cite{landers2019}. Exceptions are the beam angle search of Rocha et al.~\cite{rocha2019},
+driven by a global plan score instead of the FMO value, and a stochastic local search for DAO driven by a global
+score~\cite{perezcaceres2024}, which improved organ sparing over the same search driven by a quadratic penalty on
+four prostate cases.
 
 A second concern is the cost of delivering the plan. Highly modulated fluences need many apertures and many
 monitor units (MU), which lengthen the treatment, increase the leakage dose to the rest of the body and make the
@@ -87,9 +90,10 @@ optimization~\cite{wieser2017}, whose objectives we tune with irace on the same 
 reaches a slightly better score on four of six patients using about twice the MU; at the MU of the proposed plans
 it is worse on every patient. Our contributions are:
 \begin{enumerate}
-\item The \emph{Global Score}, a sum of normalized dose--volume criteria with tumor coverage as an admissibility
-condition and criteria (rectum high-dose tail, PTV hot spots) that only count for admissible plans
-(Section~\ref{sec:gs}).
+\item A version of the \emph{Global Score}~\cite{ventura2016,perezcaceres2024} (a weighted sum of dose--volume
+criteria normalized by their tolerances) suited to optimization: tumor coverage is an admissibility condition, and
+tail criteria (rectum high-dose tail, PTV hot spots) count only for admissible plans and are written as upper CVaRs,
+so that they have a useful gradient (Section~\ref{sec:gs}).
 \item An iterated local search (ILS) over integer intensities with at most five levels per beam, guided by the
 gradient of the GS, with a gradient-ranked swap move and an exact admissibility filter (Section~\ref{sec:ils}).
 It optimizes the score itself, so it needs no tuning of objective weights for a new score.
@@ -130,11 +134,39 @@ machinery; the local search then handles the exact (non-convex) $D_{95}$ conditi
 multicriteria planning~\cite{jee2007,breedveld2019}. The GS is lexicographic only at the first level (admissibility);
 below it, it is a weighted sum.
 
-\paragraph{Metaheuristics for DAO.} Our group has studied stochastic local search and ILS for DAO~\cite{perezcaceres2021},
+\paragraph{Global plan scores.} SPIDERplan~\cite{ventura2016} scores each structure by the ratio of its planned
+dose to its tolerance (or the inverse for the target) and sums the scores with clinical weights; the score was
+validated against the choices of oncologists~\cite{ventura2020}. Rocha et al.~\cite{rocha2019} used such a score to
+drive beam angle optimization, and P\'erez C\'aceres et al.~\cite{perezcaceres2024} to drive the stochastic local
+search for DAO of~\cite{perezcaceres2021}. Our Global Score follows the same ratio form; the differences are the
+admissibility condition, the tail criteria and the search, which works on the score's gradient (Section~\ref{sec:gs}).
+
+\paragraph{Metaheuristics for DAO.} Our group has studied stochastic local search for DAO~\cite{perezcaceres2021},
 hybrid local search~\cite{moyano2023}, particle swarm optimization tuned with irace~\cite{tello2023} and variable
-neighborhood search~\cite{moyano2025}. All of them minimize a quadratic penalty and use DVH indicators only for
-evaluation. This work replaces the penalty by the clinical score and adds a convex warm start.
-\todo{Differentiation table against \cite{perezcaceres2021,moyano2023,tello2023,moyano2025} after rereading them.}
+neighborhood search~\cite{moyano2025}, all minimizing a quadratic penalty, and a global-score-driven local
+search~\cite{perezcaceres2024}. Table~\ref{tab:diff} summarizes the differences with this work.
+
+\begin{table}[htbp]
+\centering
+\caption{Previous work of our group on IMRT plan optimization and this work.}
+\label{tab:diff}
+\small
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{llllll}
+\toprule
+work & objective & decision space & algorithm & instances & comparison \\
+\midrule
+\cite{perezcaceres2021} & quadratic penalty & apertures (DAO) & SLS/ILS (apertures, intensities) & prostate & FMO + sequencing \\
+\cite{moyano2023} & quadratic penalty & apertures (DAO) & local search + math.\ programming & prostate & \\
+\cite{tello2023} & quadratic penalty & apertures (DAO) & PSO + LP, irace & CERR, TRT001 & FMO + sequencing \\
+\cite{moyano2025} & quadratic penalty & apertures (DAO) & VND, rVNS + LP & CERR, TRT & sequential, matRad DAO \\
+\cite{perezcaceres2024} & global score & apertures (DAO) & SLS of~\cite{perezcaceres2021} & four prostate cases & same SLS on the penalty \\
+this work & Global Score (adm.) & integer intensities, $\le 5$ levels & LP warm start + gradient ILS & CERR, TRT, CORT & tuned penalty, two-stage,\\
+ & & & & & real matRad DAO (tuned), MU \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
 
 \section{Problem and Global Score}\label{sec:gs}
 
@@ -171,7 +203,10 @@ rectum & $D^{\text{high}}_{15}\le$ & 75 & 0.5 & adm.\ (high-dose tail) \\
 \end{adjustbox}
 \end{table}
 
-\paragraph{Global Score.} A plan is \emph{admissible} if every tumor criterion reaches its minimum. With $v_c$ the
+\paragraph{Global Score.} We use the ratio form of the global plan score~\cite{ventura2016,ventura2020}, as in the
+score-driven DAO search of~\cite{perezcaceres2024}, with the PTV $D_{95}$ and $D_{\max}$ and the mean bladder and
+rectum doses as base criteria; the admissibility handling and the PTV and rectum tail criteria are added
+here. A plan is \emph{admissible} if every tumor criterion reaches its minimum. With $v_c$ the
 value of criterion $c$, $w_c$ its weight and $b_c$ its bound,
 \begin{equation}\label{eq:gs}
 \GS(x)=\sum_{c\in\mathcal{T}} w_c\max\!\left(\frac{b_c}{v_c}-1,0\right)
@@ -645,8 +680,8 @@ Tighter bounds are future work.
 Pareto front; the plans are evaluated on deposition matrices, not recomputed in a treatment planning system; the
 monitor units are measured in intensity units of the model; only the bladder, the rectum and the PTV are
 delineated in CERR and TRT (other organs are evaluated only on the CORT case, where the results depend on how
-the GS treats them, Section~\ref{sec:cort}); the GS criteria come from the clinical study that defined the score and
-were scaled, not redefined from protocols, for CORT; only prostate cases were studied; the comparison with the real matRad uses only its
+the GS treats them, Section~\ref{sec:cort}); the base GS criteria come from previous work~\cite{perezcaceres2024}, not from a protocol, and
+were scaled for CORT; only prostate cases were studied; the comparison with the real matRad uses only its
 standard quadratic objectives and its default DAO settings, plus a monitor-unit penalty of our own, not
 retuned with irace; and the CERR and
 TRT data are not public. CERR is a single patient with 14 beam configurations and TRT has four patients, so the
