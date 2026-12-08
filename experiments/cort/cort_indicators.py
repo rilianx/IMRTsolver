@@ -16,7 +16,8 @@ P = 68.0
 def D(d, x): return float(np.percentile(d, 100 - x, method="lower"))
 def V(d, g): return 100.0 * float(np.mean(d >= g))
 _, SC = load_scores(os.path.join(HERE, "..", "..", "eval_functions", "cort", os.environ.get("CORT_GS", "gs_oar_cort2.txt")))
-ROWS = rows_of("data/CORT/CORT.txt")
+INST = os.environ.get("CORT_INST", "CORT")  # CORTm: the instance on matRad's dose engine
+ROWS = rows_of(f"data/{INST}/{INST}.txt")
 IND = [  # name, structure, function, lower is better (None: no direction)
     ("GS", None, lambda r: gs_relu(SC, r)[0], True),
     ("PTV D98", 2, lambda d: D(d, 98), False), ("PTV D95", 2, lambda d: D(d, 95), False),
@@ -39,7 +40,7 @@ def read_fm(f): return [np.array([float(x) for x in l.strip().strip(",").split("
 
 def load(c):
     out = []
-    for f in sorted(glob.glob(os.path.join(RES, c, "CORT-s*.fm"))):
+    for f in sorted(glob.glob(os.path.join(RES, c, f"{INST}-s*.fm"))):
         r = read_fm(f); pl = f[:-3] + ".plan"
         out.append((r, plan_stats(pl, ROWS) if os.path.exists(pl) else None))
     return out

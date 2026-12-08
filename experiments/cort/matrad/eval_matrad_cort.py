@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.di
 import cort_indicators as ci
 from gscore import gs_relu
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+FRACTIONS = 30  # matRad physicalDose is per fraction (pln.numOfFractions = 30)
 NAMES = ["BLADDER", "RECTUM", "PTV", "FEMORAL", "BODY"]
 VOX = [np.loadtxt(os.path.join(ROOT, f"data/CORT/CORT_0-72-144-216-288-voxelIndex_{n}.txt"), dtype=int)[:, 1] for n in NAMES]
 
@@ -21,10 +22,19 @@ def sample(cube):
     return out
 
 def admissible_scale(r):
-    lo, hi = 0.2, 5.0
-    for _ in range(40):
+    """smallest factor near 1 that makes the plan admissible (admissibility is not monotone in the factor: the PTV
+    D95 needs a large one, the femoral-head D5 a small one), searched in steps of 1 % then bisected"""
+    adm = lambda k: gs_relu(ci.SC, [d * k for d in r])[1]
+    if adm(1.0):
+        lo, hi = 1.0, 1.0
+        while adm(lo) and lo > 0.5: hi, lo = lo, lo / 1.01
+    else:
+        lo, hi = 1.0, 1.0
+        while not adm(hi) and hi < 2.0: lo, hi = hi, hi * 1.01
+        if not adm(hi): return float("nan")
+    for _ in range(30):
         m = (lo + hi) / 2
-        if gs_relu(ci.SC, [d * m for d in r])[1]: hi = m
+        if adm(m): hi = m
         else: lo = m
     return hi
 
@@ -42,8 +52,8 @@ if __name__ == "__main__":
               f"cpu fmo {m['tfmo']:.0f}s seq {m['tseq']:.0f}s dao {m['tdao']:.0f}s")
         out = {}
         for k in ("dose_fmo", "dose_seq", "dose_dao"):
-            r = sample(m[k]); p50 = ci.D(r[2], 50)
-            ka = admissible_scale(r); kd = 68.0 / p50
+            r = [d * FRACTIONS for d in sample(m[k])]; p50 = ci.D(r[2], 50)
+            ka = admissible_scale(r); ka = 1.0 if ka != ka else ka; kd = 68.0 / p50
             ra, rd = [d * ka for d in r], [d * kd for d in r]
             out[k] = dict(raw=report(r), adm=report(ra), d50=report(rd), scale_adm=ka, scale_d50=kd)
             print(f"  {k}: raw PTV D50 {p50:.1f} D95 {ci.D(r[2],95):.1f}; GS adm-normalized {out[k]['adm']['GS']:.4f} (x{ka:.3f}); "

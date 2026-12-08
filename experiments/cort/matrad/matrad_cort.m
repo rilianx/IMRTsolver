@@ -4,7 +4,7 @@
 % Fluence optimization (IPOPT) -> Xia-Verhey sequencing, 5 levels -> direct aperture optimization (DAO).
 %   octave-cli matrad_cort.m <matRad dir> <PROSTATE.mat> <out.mat> [mode]
 args = argv(); addpath(args{1}); matRad_rc;
-matRad_cfg = MatRad_Config.instance(); matRad_cfg.disableGUI = true; matRad_cfg.logLevel = 2;
+matRad_cfg = MatRad_Config.instance(); matRad_cfg.disableGUI = true; matRad_cfg.logLevel = 3;  % IPOPT log
 load(args{2}); out = args{3}; mode = 'default'; if numel(args) > 3, mode = args{4}; end
 keep = ~strcmp(cst(:,2), 'PTV_56'); cst = cst(keep,:);
 for i = 1:size(cst,1)
@@ -33,7 +33,10 @@ dose_fmo = r.physicalDose; w_fmo = r.w;
 t2 = tic; r = matRad_sequencing(r, stf, dij, pln); tseq = toc(t2);
 dose_seq = r.physicalDose; nshapes_seq = r.apertureInfo.totalNumOfShapes;
 mu_seq = sum(arrayfun(@(b) sum([b.shape.weight]), r.apertureInfo.beam));
-t3 = tic; r = matRad_directApertureOptimization(dij, cst, r.apertureInfo, r, pln); tdao = toc(t3);
+t3 = tic; [~, optimizer] = matRad_directApertureOptimization(dij, cst, r.apertureInfo, r, pln); tdao = toc(t3);
+% matRad (master 008bfd7) assigns the DAO result to a local variable and returns its input unchanged: rebuild it
+ai = matRad_OptimizationProblemDAO.matRad_daoVec2ApertureInfo(r.apertureInfo, optimizer.wResult);
+r = matRad_calcCubes(ai.bixelWeights, dij); r.w = ai.bixelWeights; r.apertureInfo = ai;
 dose_dao = r.physicalDose; nshapes_dao = r.apertureInfo.totalNumOfShapes;
 mu_dao = sum(arrayfun(@(b) sum([b.shape.weight]), r.apertureInfo.beam)); w_dao = r.w;
 nbix = dij.totalNumOfBixels; cubeDim = ct.cubeDim;
