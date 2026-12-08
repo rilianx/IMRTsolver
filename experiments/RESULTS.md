@@ -780,3 +780,11 @@ swo vs propuesto: CERR 14/14 para el propuesto; TRT 34/40 (6 pierde), p=3e-9. Po
 +0.006, +0.011 (TRT001,2,3,5); TRT004 -0.131 vs -0.050 (ambos admisibles).
 Indicadores (indicators_matradswo_v3_*.csv): recto Dmean 27.5 vs 30.2 (CERR) y 23.6 vs 28.7 (TRT) a favor de matRad+swo,
 V50-V70 recto también; propuesto mejor en vejiga (30.9 vs 32.8, 30.7 vs 34.0), V75 recto/vejiga, HI, Dmax, V107.
+
+## Comparador estilo matRad: objetivos alineados al GS y cota de fluencia (irace m3)
+irace (scenario-m3, mismo banco y presupuesto 1500, con SWO) pudo agregar dosis media de vejiga/recto, max-DVH del recto
+(V(ddvh) <= 15 %) y elegir la cota de fluencia {28, 56, sin cota}. Elite = configuración anterior (P59) con pesos nuevos
+mínimos y cota 28. Mejor media en entrenamiento por cota: 28: -0.112, sin cota: -0.096, 56: -0.079.
+Test (matrad_m3e1_*, matrad_m3e20_*): elite 1 = swo (CERR -0.106, TRT 50 inst. -0.107); elite 20 (wdvh 3.84) peor:
+CERR -0.079, TRT -0.103. Conclusión: se mantiene matrad_swo como comparador.
+A tiempo igualado (~10 s): propuesto -0.149 CERR (14/14), -0.135 TRT (26/40) vs swo -0.106/-0.121.

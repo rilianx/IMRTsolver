@@ -251,7 +251,11 @@ direct aperture optimization in which the segment shapes are fixed and their wei
 objective (matRad's DAO also moves the leaves); and normalization of the plan by the smallest factor that makes it
 admissible. For each variant (with and without segment weight optimization) the four weights, three dose thresholds
 and PTV reference were tuned with irace on the same bank and budget of experiments as $z$
-(\texttt{experiments/matrad\_baseline.py}, \texttt{irace/scenario-m*.txt}). The GS ILS parameters (perturbation size 4, swap
+(\texttt{experiments/matrad\_baseline.py}, \texttt{irace/scenario-m*.txt}). In a further tuning of the variant with segment weight optimization (same budget), irace could also add
+matRad's mean dose objectives for bladder and rectum and a max-DVH objective on the rectum (aligned with the
+rectum $V_{75}$ criterion of the GS), and choose the fluence bound (28, 56 or none); its elite kept the bound of 28 and gave
+the new objectives negligible weights, with the same mean test GS (within
+0.001), and the best configuration with a strong max-DVH weight was worse (by 0.027 on CERR and 0.004 on TRT), so we report the variant without them. The GS ILS parameters (perturbation size 4, swap
 candidates 11, acceptance threshold $10^{-5}$, neighborhood probabilities) were also tuned with irace on the bank.
 
 \paragraph{Protocol.} Three seeds per instance and 50\,000 evaluations per run (10\,000 for the ablation of the
@@ -306,7 +310,9 @@ which quantifies the cost of deliverability (five levels, unimodal rows).
 
 \paragraph{Two-stage comparator.} The tuned matRad-style pipeline obtains $-0.065$ (CERR) and $-0.081$ (TRT) with
 sequencing only, and $-0.106$ and $-0.121$ with segment weight optimization, in 7--11 seconds; it is the strongest
-baseline. The proposed method is better than the full two-stage pipeline on all 14 CERR instances and on 34 of the
+baseline. At matched time (the ILS stopped after about 10 seconds) the proposed method obtains $-0.149$ on CERR
+(better on 14/14) and $-0.135$ on TRT (better on 26/40), so most of its advantage is reached in the time of the
+two-stage pipeline; the full ILS increases the TRT wins to 34/40. The proposed method is better than the full two-stage pipeline on all 14 CERR instances and on 34 of the
 40 TRT instances; per patient the mean difference is $+0.046$ (CERR), $+0.051$, $+0.011$, $+0.006$ and $+0.011$
 (TRT001, 002, 003, 005), so on three TRT patients the two approaches are close. On TRT004 both are admissible,
 $-0.131$ vs.\ $-0.050$. The indicators show a different trade-off rather than a uniform advantage
