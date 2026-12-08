@@ -716,3 +716,24 @@ MU = suma del máximo por estación (unidades de intensidad). TRT sin TRT004.
 | segmentos (máx 25) | 24.5 | 22.5 | 22.3 | 24.9 | 24.5 | 24.6 |
 | MU | 80.3 | 80.6 (p=1.0) | 80.5 | 84.1 | 92.8 (p=2e-6) | 93.4 |
 | apertura media (beamlets) | 34.9 | 25.6 | 25.8 | 29.3 | 25.8 | 26.2 |
+
+## Caso público CORT (próstata) — run_cort.sh, run_cort2.sh
+
+Instancia generada con pyRadPlan (port de matRad; venv en el scratchpad, `experiments/cort/build_cort.py`):
+PROSTATE.mat de matRad, 5 haces (0,72,144,216,288), beamlets de 10 mm (545), grilla de 3 mm, PTV_68 como único
+blanco (68 Gy; PTV_56 no se usa), estructuras 0 vejiga, 1 recto, 2 PTV_68, 3 cabezas femorales, 4 cuerpo (muestra de
+20000 vóxeles con dosis). Las dosis se escalan para que intensidad uniforme 14 dé 68 Gy medios en el PTV. (Ojo: los
+índices de los VOI van en orden numpy/C, el orden de las filas de la dij.)
+z: parámetros reajustados (z2) escalados por 68/76; cabezas y cuerpo con w=1, zmax 30 y 20. 10 semillas, 50k.
+Indicadores: `experiments/cort/cort_indicators.py` (Mann-Whitney sobre semillas).
+
+GS v1 (`gs_*_cort.txt`: criterios principales ×68/76 + Dmean cabezas/30 (0.0625), @Dhigh5 cabezas ≤50 (0.125), Dmean cuerpo/20 (0.0625)):
+GS −0.29 vs −0.22 (z); recto Dmean 39.4 vs 32.0 (peor), V58 46.7 vs 10.3; vejiga 32.4 vs 33.2; cabezas Dmean 1.8 vs 11.3;
+cuerpo Dmean 7.7 vs 7.6; PTV HI 0.08 vs 0.14; MU 126 vs 113. → el GS cambia recto por cabezas femorales.
+
+GS v2 (`gs_*_cort2.txt`: criterios principales ×68/76 + cabezas solo restricción dura D5 ≤ 50 (peso 0.01), cuerpo fuera):
+GS −0.15 vs −0.11; recto Dmean 31.1 vs 32.0 (p=0.003), V58 22.4 vs 10.2 (peor), V67 0.1 vs 0.4; vejiga Dmean 27.4 vs 33.1,
+V67 10.7 vs 16.2; cabezas Dmean 19.8 vs 11.4, D2 46.9 vs 35.5; cuerpo Dmean 10.3 vs 7.6, V40 8.5 vs 3.0;
+PTV HI 0.09 vs 0.14, V107 0 vs 2.6%; MU 125 vs 114. → mejora vejiga y recto medio llevando dosis a cabezas y cuerpo.
+Figuras: experiments/cort_dvh_v1.png, cort_dvh_v2.png. En ambas versiones el método gana en GS; los indicadores
+siguen las prioridades del GS (lo que no se penaliza recibe dosis).

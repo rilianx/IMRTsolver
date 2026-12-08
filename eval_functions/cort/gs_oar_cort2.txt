@@ -1,0 +1,20 @@
+gs_oar
+# CORT prostate (experiments/cort/build_cort.py): prescription 68 Gy to PTV_68 (organ 2); same criteria as
+# eval_functions/hd/gs_*_ptv_0.5.txt with the dose levels scaled by 68/76; femoral heads (3) only as a hard
+# admissibility constraint (RTOG 0415: V50 < 5%, as D5 <= 50 Gy); body (4) not in the GS (reported only).
+D 95 2 64.6 0 0.5
+D 00 2 0 72.76 0.25
+
+#Bladder (organ 0)
+Dmean 00 0 0 44.74 0.125
+
+#Rectum (organ 1)
+Dmean 00 1 0 44.74 0.125
+# high dose: RTOG 0415 V75 < 15%, scaled
+@Dhigh 15 1 0 67.11 0.5
+
+#PTV hot spots (D2 <= 107% of 68 Gy)
+@Dhigh 2 2 0 72.76 0.5
+
+#Femoral heads (organ 3): hard constraint (small weight: almost no reward below the bound)
+!D 5 3 0 50.0 0.01

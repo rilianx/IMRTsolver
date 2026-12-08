@@ -19,6 +19,7 @@ RES = os.path.join(ROOT, "experiments", "results")
 def coord_file(inst):
     b = os.path.basename(inst)
     if b.startswith("TRT"): return f"data/TRT00X/{b[:6]}-coord.txt"
+    if b.startswith("CORT"): return "data/CORT/CORT-coord.txt"
     return "data/Equidistantes/equidist-coord.txt"
 
 def parse_seeds(s):
