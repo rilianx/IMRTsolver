@@ -47,8 +47,8 @@ $-0.079$ for a quadratic penalty tuned with irace on the same score, $-0.106$ an
 two-stage pipeline (quadratic FMO, leaf sequencing and segment weight optimization) tuned in the same way, and $-0.116$/$-0.117$ for the local search from a
 uniform plan; every component is significant in an ablation. The real matRad with direct aperture optimization and
 objectives tuned with irace on the same score obtains $-0.141$ and $-0.150$: the proposed method is better on CERR
-but worse on TRT (on 33 of 38 instances, by 0.01 on average), with at most 25 nested segments against about 31
-apertures and half the monitor units. The clinical indicators show large reductions of the
+but worse on TRT (on 33 of 38 instances, by 0.01 on average), also at a matched number of apertures; the
+proposed plans need half the monitor units at any number of segments. The clinical indicators show large reductions of the
 mean rectum and bladder doses and a more homogeneous PTV, but the mean is lowered at the expense of the intermediate
 rectum volumes ($V_{60}$--$V_{70}$ are higher than with the tuned penalty on all CERR and most TRT instances), and
 when the median PTV dose is matched (76~Gy) the advantage in the high-dose volumes ($V_{75}$) disappears.
@@ -369,6 +369,27 @@ objectives are tuned. Therefore, a real planning system with direct aperture opt
 same score is slightly better than the proposed method on four of the six patients (by 0.002--0.017) and worse on two
 (CERR by 0.012, TRT004 by 0.119); the proposed method needs no tuning of objectives for a new score and gives plans
 with fewer segments and half the monitor units, but it is not better in score than a well-tuned DAO.
+
+\paragraph{Plan complexity.} Since the matRad plans use more apertures, we compared both methods at matched
+complexity (Figure~\ref{fig:complexity}, \texttt{experiments/complexity\_curve.py}): the proposed method with at most
+$L=3,\dots,7$ levels per station (\texttt{run\_levels.sh}, one seed) and matRad with the same tuned objectives and
+$L=2,\dots,5$ Xia levels (\texttt{run\_matrad\_real\_levels.sh}). Per instance, the GS of each method is
+interpolated in the number of apertures. On CERR the proposed method is better at every matched number of apertures
+(at 20 and 25 apertures, $-0.150$ vs.\ $-0.134$ and $-0.154$ vs.\ $-0.137$, on all instances), and with 15
+segments it is better than matRad with 32 apertures. On TRT the two are equivalent at 16 apertures ($p=0.79$), and
+from 20 apertures matRad is better (at 25 apertures, $-0.147$ vs.\ $-0.139$, on 31 of 38 instances): additional
+segments improve the proposed plans less than additional apertures improve the DAO plans, whose leaf positions and
+weights are continuous. The monitor units do not overlap: 76--97 for the proposed plans at every $L$ and 142--207
+for matRad, which does not reduce them when it uses fewer apertures.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figs/complexity.pdf}
+\caption{Mean GS against the number of apertures (segments) and the monitor units, for the proposed method with at
+most $L$ levels per station and the real matRad (DAO, objectives tuned on matRad) with $L$ Xia levels (labels).
+TRT without TRT004, TRT005\_08 and TRT005\_13.}
+\label{fig:complexity}
+\end{figure}
 
 \paragraph{Per-patient analysis.} The 54 instances come from six patients (CERR and TRT001--TRT005), so instances of
 the same patient are not independent. Per patient, the mean GS difference of $z$ minus the proposed method is

@@ -841,3 +841,21 @@ Per patient (matRad R61 − proposed): CERR +0.012, TRT001 −0.002, 002 −0.01
 R61 plans: ~31 apertures, MU 165 (CERR) / 204 (TRT) vs 81/93, 15–18 s. Conclusion: a tuned DAO is slightly better on
 4 of 6 patients; the proposed method is better on CERR and TRT004, needs no objective tuning, and gives simpler plans.
 Paper updated (table, Real matRad paragraph, abstract, limitations, conclusions).
+
+## Complejidad: GS vs número de aperturas y MU (complexity_curve.py, 2026-12-08)
+
+Propuesto con L = 3..7 niveles por estación (run_levels.sh, 1 semilla; determinista: coincide con la corrida sin --plan)
+y matRad real (R61) con L = 2..5 niveles Xia (run_matrad_real_levels.sh). TRT sin TRT004, TRT005_08/_13.
+
+| | CERR aperturas / MU / GS | TRT aperturas / MU / GS |
+|---|---|---|
+| propuesto L=3 | 14.6 / 76 / −0.147 | 14.9 / 86 / −0.130 |
+| propuesto L=5 | 22.5 / 81 / −0.152 | 24.5 / 93 / −0.139 |
+| propuesto L=7 | 27.6 / 83 / −0.154 | 32.6 / 97 / −0.144 |
+| matRad L=2 | 15.9 / 148 / −0.128 | 15.9 / 193 / −0.129 |
+| matRad L=3 | 22.9 / 142 / −0.138 | 22.5 / 194 / −0.144 |
+| matRad L=5 | 31.8 / 165 / −0.141 | 31.0 / 203 / −0.150 |
+
+Interpolado por instancia a igual número de aperturas: CERR propuesto mejor en todas (20: −0.150 vs −0.134; 25: −0.154
+vs −0.137). TRT: 16 aperturas equivalente (13/24 matRad, p=0.79); 20: matRad mejor 25/38 (p=7e−3); 25: −0.147 vs
+−0.139, 31/38 (p=2e−5); 30: 23/25. Las MU no se solapan (76–97 vs 142–207). Figura paper/figs/complexity.pdf.
