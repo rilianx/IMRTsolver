@@ -1,0 +1,36 @@
+\begin{table}[t]
+\centering
+\caption{Public CORT prostate case (PTV\_68, 68~Gy), mean over 10 seeds per method, with two versions of the GS: v1 adds linear mean-dose terms for the femoral heads and the body; v2 keeps only the criteria of the main GS (scaled by 68/76) and a hard constraint $D_5\le50$~Gy on the femoral heads. Bold: better value, Mann--Whitney $p<0.05$ over the seeds. Dose levels of Table~\ref{tab:indicators} scaled by 68/76; MU in intensity units.}
+\label{tab:cort}
+\small
+\begin{tabular}{lrrcrr}
+\toprule
+& \multicolumn{2}{c}{GS v1} & & \multicolumn{2}{c}{GS v2} \\ \cmidrule{2-3}\cmidrule{5-6}
+indicator & proposed & $z$ & & proposed & $z$ \\
+\midrule
+GS (own version) & \textbf{-0.285} & -0.223 & & \textbf{-0.147} & -0.113 \\
+PTV D98 & \textbf{63.1} & 62.9 & & \textbf{63.5} & 62.9 \\
+PTV D95 & 64.6 & \textbf{64.7} & & 64.6 & \textbf{64.7} \\
+PTV D50 & 66.6 & 69.3 & & 67.1 & 69.3 \\
+PTV D2 & \textbf{68.8} & 72.9 & & \textbf{69.6} & 72.9 \\
+PTV HI & \textbf{0.085} & 0.144 & & \textbf{0.091} & 0.145 \\
+PTV V107\% (\%) & \textbf{0.0} & 2.5 & & \textbf{0.0} & 2.6 \\
+Rectum Dmean & 39.4 & \textbf{32.0} & & \textbf{31.1} & 32.0 \\
+Rectum V45 (\%) & 53.2 & \textbf{32.7} & & 38.2 & \textbf{32.7} \\
+Rectum V58 (\%) & 46.7 & \textbf{10.3} & & 22.4 & \textbf{10.2} \\
+Rectum V63 (\%) & 37.0 & \textbf{4.0} & & 6.5 & \textbf{3.9} \\
+Rectum V67 (\%) & \textbf{0.0} & 0.4 & & \textbf{0.1} & 0.4 \\
+Bladder Dmean & \textbf{32.4} & 33.2 & & \textbf{27.4} & 33.1 \\
+Bladder V58 (\%) & 35.3 & \textbf{27.1} & & \textbf{23.5} & 27.1 \\
+Bladder V67 (\%) & \textbf{11.7} & 16.3 & & \textbf{10.7} & 16.2 \\
+Femoral heads Dmean & \textbf{1.8} & 11.3 & & 19.8 & \textbf{11.3} \\
+Femoral heads D2 & \textbf{13.4} & 35.4 & & 46.9 & \textbf{35.5} \\
+Femoral heads V30 (\%) & \textbf{0.1} & 10.8 & & 34.0 & \textbf{11.1} \\
+Body Dmean & 7.7 & 7.6 & & 10.3 & \textbf{7.6} \\
+Body V20 (\%) & \textbf{13.7} & 16.2 & & 20.5 & \textbf{16.2} \\
+Body V40 (\%) & 8.0 & \textbf{2.9} & & 8.5 & \textbf{3.0} \\
+Segments & 24.4 & 25.0 & & 25.0 & 25.0 \\
+MU (intensity units) & 126.1 & \textbf{113.1} & & 125.4 & \textbf{113.5} \\
+\bottomrule
+\end{tabular}
+\end{table}

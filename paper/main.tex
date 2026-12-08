@@ -420,6 +420,41 @@ the high-dose volumes are what the median constraint trades away, and the trade-
 
 \IfFileExists{tables/coverage.tex}{\input{tables/coverage.tex}}{}
 
+\subsection{Public case: CORT prostate}\label{sec:cort}
+
+To evaluate other organs and to provide a reproducible case, we built an instance from the public CORT prostate
+case~\cite{craft2014} as distributed with matRad~\cite{wieser2017}: the photon pencil-beam dose influence matrix was
+computed with pyRadPlan~\cite{pyradplan} (generic 6~MV machine, five equidistant beams, 10~mm beamlets, 545 in total,
+3~mm dose grid; \texttt{experiments/cort/build\_cort.py}). The target is PTV\_68 (68~Gy; the elective PTV\_56 is not
+used), and the instance has five structures: bladder, rectum, PTV, femoral heads and the remaining body tissue (a
+sample of 20\,000 voxels). The GS criteria of the main study were scaled by 68/76, and $z$ uses the retuned
+parameters scaled in the same way. The femoral heads and the body are not in the main GS, so their criteria are a
+modelling choice. Our first version (v1) adds linear mean-dose terms for both; after observing that it traded
+rectum dose for femoral-head dose, we ran a second version (v2) that keeps them out of the objective, with only a
+hard constraint $D_5\le50$~Gy on the femoral heads (RTOG 0415: $V_{50}<5\%$). We report both and did not tune
+the GS further on this case. Each method was run with 10 seeds and 50\,000 evaluations (\texttt{experiments/run\_cort*.sh}).
+
+Table~\ref{tab:cort} and Figure~\ref{fig:dvhcort} show that the proposed method obtains a better GS than $z$ in both
+versions and a more homogeneous PTV (HI 0.09 vs.\ 0.14, no voxel above 107\%), but its clinical indicators follow the
+priorities of the GS closely. With v1 it reduces the femoral-head dose from 11.3 to 1.8~Gy, which is clinically
+irrelevant, at the cost of the rectum (mean dose 39.4 vs.\ 32.0~Gy). With v2 it lowers the mean bladder dose from
+33.1 to 27.4~Gy and the mean rectum dose slightly (31.1 vs.\ 32.0~Gy), but moves dose to the femoral heads (19.8 vs.\
+11.3~Gy, within the constraint) and to the body (10.3 vs.\ 7.6~Gy), and the intermediate rectum volumes grow (V58 22\%
+vs.\ 10\%). The function of $z$ penalizes dose above fixed thresholds in every organ and gives a more balanced plan
+across structures. The method optimizes the GS it is given; a GS for a new site needs criteria for all relevant
+organs, and choosing them is a clinical decision that the method does not make.
+
+\IfFileExists{tables/cort.tex}{\input{tables/cort.tex}}{}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figs/dvh_cort_v1.pdf}\\
+\includegraphics[width=\linewidth]{figs/dvh_cort_v2.pdf}
+\caption{Mean DVH (band: range over the 10 seeds) of the proposed method and $z$ on the CORT prostate case, with GS
+v1 (top) and v2 (bottom).}
+\label{fig:dvhcort}
+\end{figure}
+
 \section{Discussion}
 
 \paragraph{Why a metaheuristic.} The CVaR terms of the GS are convex and the FMO handles them exactly; what the LP
@@ -435,9 +470,8 @@ Tighter bounds are future work.
 \paragraph{Limitations.} The GS weights were fixed by a calibration on the training bank and are not explored as a
 Pareto front; the plans are evaluated on deposition matrices, not recomputed in a treatment planning system; the
 monitor units are measured in intensity units of the model; only the bladder, the rectum and the PTV are
-delineated, so other organs (femoral heads, healthy tissue, integral dose) are not evaluated; and the CERR and TRT
-data are not public.
-\todo{Public CORT prostate case~\cite{craft2014} with more organs.}
+delineated in CERR and TRT (other organs are evaluated only on the CORT case, where the results depend on how
+the GS treats them, Section~\ref{sec:cort}); and the CERR and TRT data are not public.
 
 \section{Conclusions}
 

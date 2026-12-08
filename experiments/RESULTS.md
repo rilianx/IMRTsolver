@@ -737,3 +737,5 @@ V67 10.7 vs 16.2; cabezas Dmean 19.8 vs 11.4, D2 46.9 vs 35.5; cuerpo Dmean 10.3
 PTV HI 0.09 vs 0.14, V107 0 vs 2.6%; MU 125 vs 114. → mejora vejiga y recto medio llevando dosis a cabezas y cuerpo.
 Figuras: experiments/cort_dvh_v1.png, cort_dvh_v2.png. En ambas versiones el método gana en GS; los indicadores
 siguen las prioridades del GS (lo que no se penaliza recibe dosis).
+Paper: sección "Public case: CORT prostate" con ambas versiones (tabla paper/tables/cort.tex de
+experiments/cort/cort_table.py; DVH paper/figs/dvh_cort_v{1,2}.pdf). Se declara que v2 se definió después de ver v1.
