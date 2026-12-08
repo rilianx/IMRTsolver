@@ -1,0 +1,11 @@
+parameterFile = "parameters-m.txt"
+configurationsFile = "initial-r.txt"
+targetRunner = "runner-r.sh"
+trainInstancesFile = "../bank_trt20.txt"
+trainInstancesDir = ""
+execDir = "exec-r"
+logFile = "irace.Rdata"
+maxExperiments = 1500
+firstTest = 20
+parallel = 4
+seed = 1
