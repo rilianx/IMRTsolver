@@ -825,3 +825,19 @@ A tiempo igualado (~10 s): propuesto -0.149 CERR (14/14), -0.135 TRT (26/40) vs 
   TRT -0.140 vs propuesto -0.140 en 38 inst. (matRad mejor 23/15, p=0.61). Por paciente (matRad - propuesto):
   TRT001 +0.026, TRT002 -0.015, TRT003 -0.006, TRT004 +0.060, TRT005 -0.009.
 - matRad: ~31 aperturas (pesos continuos), MU 188 (CERR) / 217 (TRT) vs 81 / 93; 14-17 s en Octave.
+
+## Real matRad with objectives tuned on matRad itself (irace scenario r, 2026-12-08)
+
+irace (`experiments/irace/scenario-r.txt`, same 7 parameters, bank_trt20, 1500 runs of FMO+Xia+DAO, ~1.5 h on 4 cores).
+Elite R61: wb 0.0054 wr 0.0055 tb 22.62 tr 17.77 dref 75.62 whot 19.04 dhot 78.39 (training mean −0.127).
+Test (`ONLY=irace run_matrad_real.sh`, results `matrad_realr_*`):
+
+| | real matRad P59 | real matRad R61 | proposed |
+|---|---|---|---|
+| CERR (14) | −0.124 (0/14) | −0.141 (better on 1/14, p=2e−4) | **−0.153** |
+| TRT (38, w/o TRT004) | −0.140 (23/15, p=0.61) | **−0.150** (better on 33/38, p=3e−8) | −0.140 |
+
+Per patient (matRad R61 − proposed): CERR +0.012, TRT001 −0.002, 002 −0.017, 003 −0.010, 005 −0.014, TRT004 +0.119.
+R61 plans: ~31 apertures, MU 165 (CERR) / 204 (TRT) vs 81/93, 15–18 s. Conclusion: a tuned DAO is slightly better on
+4 of 6 patients; the proposed method is better on CERR and TRT004, needs no objective tuning, and gives simpler plans.
+Paper updated (table, Real matRad paragraph, abstract, limitations, conclusions).

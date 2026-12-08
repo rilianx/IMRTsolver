@@ -46,8 +46,9 @@ instances the method reaches a mean GS of $-0.153$ and $-0.141$ in about one min
 $-0.079$ for a quadratic penalty tuned with irace on the same score, $-0.106$ and $-0.121$ for a matRad-style
 two-stage pipeline (quadratic FMO, leaf sequencing and segment weight optimization) tuned in the same way, and $-0.116$/$-0.117$ for the local search from a
 uniform plan; every component is significant in an ablation. The real matRad with direct aperture optimization and
-the same tuned objectives obtains $-0.124$ and $-0.140$: the proposed method is better on CERR and equivalent on TRT,
-with at most 25 nested segments against about 31 apertures and less than half the monitor units. The clinical indicators show large reductions of the
+objectives tuned with irace on the same score obtains $-0.141$ and $-0.150$: the proposed method is better on CERR
+but worse on TRT (on 33 of 38 instances, by 0.01 on average), with at most 25 nested segments against about 31
+apertures and half the monitor units. The clinical indicators show large reductions of the
 mean rectum and bladder doses and a more homogeneous PTV, but the mean is lowered at the expense of the intermediate
 rectum volumes ($V_{60}$--$V_{70}$ are higher than with the tuned penalty on all CERR and most TRT instances), and
 when the median PTV dose is matched (76~Gy) the advantage in the high-dose volumes ($V_{75}$) disappears.
@@ -279,7 +280,8 @@ with a linear mixed model (Section~\ref{sec:results}). Times are CPU seconds and
 \caption{Final GS (mean over instances; lower is better), number of non-admissible runs, instances where the method
 is better/worse than the proposed one (Wilcoxon $p$) and mean CPU time per run. TRT without TRT004.
 $^a$~38 instances: matRad stopped with an error in the aperture mapping on TRT005\_08 and TRT005\_13; on these 38
-the proposed method obtains $-0.140$. Real matRad times in GNU Octave.
+the proposed method obtains $-0.140$. Real matRad times in GNU Octave, without the 1500 irace runs
+(about 1.5 hours on four cores) needed to tune its objectives.
 (\texttt{experiments/paper\_table\_methods.py})}
 \label{tab:methods}
 \small
@@ -296,7 +298,8 @@ rounded FMO (proposed pipeline, no ILS) & $-0.132$ & 0/14 & 0/14 ($1\mathrm{e}{-
 matRad-style FMO + sequencing (irace) & $-0.065$ & 0/14 & 0/14 ($1\mathrm{e}{-4}$) & 8.5 \\
 \quad + segment weight optimization (irace) & $-0.106$ & 0/14 & 0/14 ($1\mathrm{e}{-4}$) & 11.0 \\
 real matRad, DAO, default objectives & $-0.007$ & 0/14 & 0/14 ($1\mathrm{e}{-4}$) & 14.0 \\
-real matRad, DAO, irace objectives & $-0.124$ & 0/14 & 0/14 ($1\mathrm{e}{-4}$) & 17.1 \\
+real matRad, DAO, objectives of the reimplementation & $-0.124$ & 0/14 & 0/14 ($1\mathrm{e}{-4}$) & 17.1 \\
+real matRad, DAO, objectives tuned on matRad & $-0.141$ & 0/14 & 1/13 ($2\mathrm{e}{-4}$) & 18.0 \\
 \textbf{proposed} & $\mathbf{-0.153}$ & 0/42 & & 64.2 \\
 \midrule
 \multicolumn{5}{l}{\emph{TRT (40 instances)}}\\
@@ -307,7 +310,8 @@ rounded FMO (proposed pipeline, no ILS) & $-0.091$ & 0/40 & 0/40 ($2\mathrm{e}{-
 matRad-style FMO + sequencing (irace) & $-0.081$ & 0/40 & 0/40 ($2\mathrm{e}{-12}$) & 6.8 \\
 \quad + segment weight optimization (irace) & $-0.121$ & 0/40 & 6/34 ($3\mathrm{e}{-9}$) & 7.9 \\
 real matRad, DAO, default objectives$^a$ & $-0.075$ & 0/38 & 0/38 ($7\mathrm{e}{-12}$) & 11.3 \\
-real matRad, DAO, irace objectives$^a$ & $-0.140$ & 0/38 & 23/15 ($0.61$) & 14.4 \\
+real matRad, DAO, objectives of the reimplementation$^a$ & $-0.140$ & 0/38 & 23/15 ($0.61$) & 14.4 \\
+real matRad, DAO, objectives tuned on matRad$^a$ & $\mathbf{-0.150}$ & 0/38 & 33/5 ($3\mathrm{e}{-8}$) & 15.2 \\
 \textbf{proposed} & $\mathbf{-0.141}$ & 0/120 & & 49.8 \\
 \bottomrule
 \end{tabular}
@@ -352,13 +356,19 @@ with the same objectives is worse than matRad (on the first CERR instance $+0.04
 the objectives, not to the reimplementation. With the objectives tuned by irace for the reimplementation (the
 same squared deviation and overdosing terms, as matRad penalties), the real matRad reaches $-0.124$ on CERR, where the
 proposed method is better on all 14 instances, and $-0.140$ on TRT, statistically equivalent to the proposed method
-($-0.140$ on the same 38 instances, $p=0.61$). Per patient, the proposed method is better on TRT001 (by 0.026) and,
-excluded from the table, on TRT004 (by 0.060), and slightly worse on TRT002, TRT003 and TRT005 (by 0.015, 0.006 and
-0.009). The matRad plans use about 31 apertures with continuous weights, against at most 25 nested segments in the
-IBO model, and more than twice the monitor units (188 vs.\ 81 on CERR, 217 vs.\ 93 on TRT, in the intensity units of
-the instances), in 14--17 seconds. Therefore, against a real planning system with direct aperture optimization and
-objectives tuned to the same score, the proposed method is better on one of the six patients by a clear margin
-(CERR), better on two TRT patients and equivalent overall on TRT, with simpler plans.
+($-0.140$ on the same 38 instances, $p=0.61$). Since these objectives were tuned for the reimplementation, we also
+tuned the objectives of the real matRad itself with irace, with the same parameters, training bank and budget
+(1500 runs of the full matRad workflow, \texttt{experiments/irace/scenario-r.txt}). With these objectives the real
+matRad reaches $-0.141$ on CERR, where the proposed method is still better ($-0.153$, on 13 of 14 instances), and
+$-0.150$ on TRT, better than the proposed method ($-0.140$) on 33 of the 38 instances ($p=3\cdot10^{-8}$). Per
+patient, the difference of matRad minus the proposed method is $+0.012$ on CERR, $-0.002$, $-0.017$, $-0.010$ and
+$-0.014$ on TRT001, 002, 003 and 005, and $+0.119$ on TRT004 (excluded from the table). The matRad plans use about 31
+apertures with continuous weights, against at most 25 nested segments in the IBO model, and about twice the monitor
+units (165 vs.\ 81 on CERR, 204 vs.\ 93 on TRT, in the intensity units of the instances), in 15--18 seconds once its
+objectives are tuned. Therefore, a real planning system with direct aperture optimization and objectives tuned to the
+same score is slightly better than the proposed method on four of the six patients (by 0.002--0.017) and worse on two
+(CERR by 0.012, TRT004 by 0.119); the proposed method needs no tuning of objectives for a new score and gives plans
+with fewer segments and half the monitor units, but it is not better in score than a well-tuned DAO.
 
 \paragraph{Per-patient analysis.} The 54 instances come from six patients (CERR and TRT001--TRT005), so instances of
 the same patient are not independent. Per patient, the mean GS difference of $z$ minus the proposed method is
@@ -580,8 +590,8 @@ Pareto front; the plans are evaluated on deposition matrices, not recomputed in 
 monitor units are measured in intensity units of the model; only the bladder, the rectum and the PTV are
 delineated in CERR and TRT (other organs are evaluated only on the CORT case, where the results depend on how
 the GS treats them, Section~\ref{sec:cort}); the GS criteria come from the clinical study that defined the score and
-were scaled, not redefined from protocols, for CORT; only prostate cases were studied; the real matRad was run on CERR and TRT
-with the objectives tuned for our reimplementation, not retuned itself; and the CERR and
+were scaled, not redefined from protocols, for CORT; only prostate cases were studied; the comparison with the real matRad uses only its
+standard quadratic objectives and its default DAO settings; and the CERR and
 TRT data are not public. CERR is a single patient with 14 beam configurations and TRT has four patients, so the
 results generalize across patients only as far as these five patients allow.
 
@@ -593,12 +603,13 @@ admissibility-aware, gradient-guided ILS turns it into plans with markedly lower
 quadratic penalty, in about one minute per plan. The plans follow the priorities of the GS: the intermediate rectum
 volumes, which the score does not penalize, grow, and at matched median dose the high-dose volumes are no better
 than those of the penalty. Against an established planning system, matRad with direct aperture optimization, the
-advantage depends on the case: with objectives tuned to the same score it is better on the CERR patient and on two
-TRT patients and equivalent on TRT overall, and on the public CORT case a default matRad plan reaches the same score.
-Where the scores tie, the proposed plans are simpler (at most 25 nested segments, less than half the monitor units)
-and make a different trade-off (lower bladder and high-dose volumes and a more homogeneous PTV, higher intermediate
+score is not higher: with objectives tuned to the same score, matRad is slightly better on four of the six patients
+and worse on CERR and TRT004, and on the public CORT case a default matRad plan reaches the same score. The proposed
+plans are simpler (at most 25 nested segments, about half the monitor units)
+and, against the two-stage pipeline, make a different trade-off (lower bladder and high-dose volumes and a more homogeneous PTV, higher intermediate
 rectum doses). The contribution is thus a direct and fast way to optimize a clinical score in a deliverable
-plan model, competitive with a tuned standard workflow rather than uniformly better than it.
+plan model, without tuning objectives for the score, that reaches scores close to those of a standard DAO workflow
+tuned for the same score (at most 0.017 worse where it is worse) with simpler plans, rather than a better score.
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
