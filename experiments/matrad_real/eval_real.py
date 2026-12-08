@@ -51,7 +51,7 @@ for inst in insts:
         segs = {"fmo": None, "seq": int(m["nshapes"]), "dao": int(m["nshapes_dao"])}[stage]
         mu = {"fmo": None, "seq": float(m["mu_seq"]) * hi, "dao": float(m["mu_dao"]) * hi}[stage]
         t = float(m["tfmo"]) + (float(m["tseq"]) if stage != "fmo" else 0) + (float(m["tdao"]) if stage == "dao" else 0)
-        tag, dsn = ("realt", ds[:-6]) if ds.endswith("-tuned") else ("realr", ds[:-6]) if ds.endswith("-irace") else ("real", ds)
+        dsn, _, suf = ds.partition("-"); tag = {"": "real", "tuned": "realt", "irace": "realr"}.get(suf, "real" + suf)
         d = os.path.join(R, f"matrad_{tag}_{stage}_{dsn}"); os.makedirs(d, exist_ok=True)
         json.dump(dict(instance=name, gs=gs, adm=bool(adm), scale=hi, segments=segs, mu=mu, cpu_total=t,
                        criteria={f"{s['type']}{s['x']:g}_o{s['organ']}": v for s, v in zip(SC, vals)}),

@@ -52,7 +52,8 @@ for f = 3:numel(args)
   pln = struct('radiationMode', 'photons', 'machine', 'Generic', 'numOfFractions', 1, 'bioModel', 'none', 'multScen', 'nomScen');
   pln.propStf = struct('gantryAngles', in.angles(:)', 'couchAngles', zeros(1, nbeams), 'bixelWidth', 10, 'isoCenter', [0 0 0]);
   pln.propOpt = struct('optimizer', 'IPOPT', 'quantityOpt', 'physicalDose', 'runDAO', true);
-  pln.propSeq = struct('runSequencing', true, 'sequencer', 'xia', 'sequencingLevel', 5);
+  lev = 5; if ~isempty(getenv('MATRAD_SEQLEVEL')), lev = str2double(getenv('MATRAD_SEQLEVEL')); end  % complexity-matched runs
+  pln.propSeq = struct('runSequencing', true, 'sequencer', 'xia', 'sequencingLevel', lev);
   t1 = tic; r = matRad_fluenceOptimization(dij, cst, pln); tfmo = toc(t1); w_fmo = r.w;
   t2 = tic; r = matRad_sequencing(r, stf, dij, pln); tseq = toc(t2); w_seq = r.w;
   nshapes = r.apertureInfo.totalNumOfShapes; mu_seq = sum(arrayfun(@(b) sum([b.shape.weight]), r.apertureInfo.beam));
