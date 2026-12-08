@@ -43,7 +43,7 @@ gradient of the GS, a gradient-ranked swap move and an exact admissibility filte
 surrogate of the GS solved as a linear program on a 10\% voxel sample with a total-variation penalty, rounded to a
 deliverable plan whose level values are re-optimized by a small linear program. On 14 CERR and 40 TRT prostate
 instances the method reaches a mean GS of $-0.153$ and $-0.141$ in about one minute, against $-0.029$ and
-$-0.076$ for a quadratic penalty tuned with irace on the same score and $-0.116$/$-0.117$ for the local search from a
+$-0.079$ for a quadratic penalty tuned with irace on the same score and $-0.116$/$-0.117$ for the local search from a
 uniform plan; every component is significant in an ablation. The clinical indicators show large organ-at-risk dose
 reductions with PTV coverage and homogeneity within ICRU~83 limits.
 \end{abstract}
@@ -238,7 +238,9 @@ $D_{\max}$ and $D_{95}$ criteria nearly incompatible (with a uniform fluence $D_
 
 \paragraph{Baselines.} (i) $z$: the quadratic penalty with lower and upper dose targets per structure, minimized by
 the same ILS, with its weights, targets and ILS parameters tuned by irace~\cite{lopezibanez2016} on the training bank
-to minimize the GS (1500 runs). (ii) The GS ILS from a uniform plan. (iii) The continuous FMO on all voxels (not
+to minimize the final GS with the same budget of 50\,000 evaluations per run (1500 runs); the tuning could also
+enable gradient guidance with the exact gradient of the penalty, and selected it. A previous tuning on an earlier
+version of the GS with 10\,000 evaluations gave the same test results ($-0.029$ and $-0.076$). (ii) The GS ILS from a uniform plan. (iii) The continuous FMO on all voxels (not
 deliverable). (iv) The rounded FMO of our pipeline (no ILS). The GS ILS parameters (perturbation size 4, swap
 candidates 11, acceptance threshold $10^{-5}$, neighborhood probabilities) were also tuned with irace on the bank.
 
@@ -265,14 +267,14 @@ is better/worse than the proposed one (Wilcoxon $p$) and mean CPU time per run. 
 method & GS & non-adm. & better/worse ($p$) & time (s) \\
 \midrule
 \multicolumn{5}{l}{\emph{CERR (14 instances)}}\\
-$z$ (irace) & $-0.029$ & 0/42 & 0/14 ($1\mathrm{e}{-4}$) & 19.7 \\
+$z$ (irace) & $-0.029$ & 0/42 & 0/14 ($1\mathrm{e}{-4}$) & 28.2 \\
 GS ILS, uniform start & $-0.116$ & 0/42 & 0/14 ($1\mathrm{e}{-4}$) & 55.6 \\
 continuous FMO, all voxels (not deliverable) & $-0.160$ & 0/14 & 14/0 ($1\mathrm{e}{-4}$) & 337.4 \\
 rounded FMO (proposed pipeline, no ILS) & $-0.132$ & 0/14 & 0/14 ($1\mathrm{e}{-4}$) & 5.9 \\
 \textbf{proposed} & $\mathbf{-0.153}$ & 0/42 & & 64.2 \\
 \midrule
 \multicolumn{5}{l}{\emph{TRT (40 instances)}}\\
-$z$ (irace) & $-0.076$ & 0/120 & 0/40 ($2\mathrm{e}{-12}$) & 16.4 \\
+$z$ (irace) & $-0.079$ & 0/120 & 0/40 ($2\mathrm{e}{-12}$) & 22.2 \\
 GS ILS, uniform start & $-0.117$ & 0/120 & 1/39 ($4\mathrm{e}{-12}$) & 47.0 \\
 continuous FMO, all voxels (not deliverable) & $-0.132$ & 0/40 & 29/11 ($0.48$) & 187.2 \\
 rounded FMO (proposed pipeline, no ILS) & $-0.091$ & 0/40 & 0/40 ($2\mathrm{e}{-12}$) & 4.0 \\
@@ -290,15 +292,15 @@ which quantifies the cost of deliverability (five levels, unimodal rows).
 
 \paragraph{Per-patient analysis.} The 54 instances come from six patients (CERR and TRT001--TRT005), so instances of
 the same patient are not independent. Per patient, the mean GS difference of $z$ minus the proposed method is
-$+0.124$ (CERR), $+0.080$, $+0.042$, $+0.053$ and $+0.085$ (TRT001, 002, 003, 005), with 95\% intervals over the beam
+$+0.123$ (CERR), $+0.086$, $+0.033$, $+0.058$ and $+0.072$ (TRT001, 002, 003, 005), with 95\% intervals over the beam
 sets that exclude zero, and the proposed method is better on every instance. A linear mixed model on all runs, with a
 random intercept and a random method effect per patient and a random intercept per instance, estimates the
-advantage over $z$ at $0.077$ $[0.049, 0.104]$ ($p<10^{-7}$) and over the uniform-start ILS at $0.027$
+advantage over $z$ at $0.074$ $[0.045, 0.104]$ ($p<10^{-6}$) and over the uniform-start ILS at $0.027$
 $[0.015, 0.039]$ ($p<10^{-4}$) (\texttt{experiments/stats\_patient.py}). With TRT004 included the proposed method is
 better on all six patients (sign test $p=0.031$).
 
 \paragraph{TRT004.} On the patient where $D_{\max}$ and $D_{95}$ nearly conflict, all 30 runs of $z$ are not
-admissible (mean GS $1.04$), whereas all 30 runs of the proposed method are admissible (mean GS $-0.131$; the
+admissible, whereas all 30 runs of the proposed method are admissible (mean GS $-0.131$; the
 uniform-start ILS reaches $-0.080$). The FMO warm start, which imposes coverage as a convex constraint, places the
 search in the admissible region from the first iteration.
 
@@ -362,13 +364,14 @@ Since the proposed method optimizes the GS, a better GS alone could be expected.
 Figure~\ref{fig:dvh} report standard dosimetric indicators (\texttt{experiments/indicators.py}). Some of them are GS
 criteria (the mean rectum and bladder doses, $D_{95}$, $D_{\max}$), so their improvement is expected by construction;
 the volume indicators ($V_{50}$--$V_{80}$), $D_{98}$, $D_{50}$ and the homogeneity index are not in the GS.
-The proposed plans reduce the mean rectum dose from 51.8 to 30.2~Gy (CERR) and from 41.2 to 28.7~Gy (TRT), and
-the mean bladder dose from 44.6 to 30.9~Gy and from 37.8 to 30.7~Gy; the rectum $V_{75}$ drops from 13.3\% to 5.0\%
-(CERR) and from 7.0\% to 5.2\% (TRT), and $V_{50}$--$V_{75}$ improve on almost every instance. The price is
-coverage margin: $D_{95}$ sits exactly at the 72.2~Gy threshold (the GS does not reward over-coverage), while $z$
-over-covers (73.8 and 72.9~Gy), so $D_{98}$ and $V_{95\%}$ are lower. PTV homogeneity is better on CERR (HI 0.05 vs.\
-0.07, $D_{2}$ 75.1 vs.\ 78.3~Gy) and equivalent on TRT (HI 0.11, $p=0.63$); on TRT $V_{107\%}$ is 0.8\% vs.\
-0.02\% ($p=0.07$) and bladder $V_{80}$ 0.7\% vs.\ 0.2\%, both far below the usual limits.
+The proposed plans reduce the mean rectum dose from 44.2 to 30.2~Gy (CERR) and from 34.8 to 28.7~Gy (TRT) and
+the mean bladder dose from 45.5 to 30.9~Gy and from 38.2 to 30.7~Gy. Among the indicators that are not in the GS,
+the rectum $V_{75}$ drops from 11.0\% to 5.0\% on CERR (equivalent on TRT, 4.9\% vs.\ 5.2\%, $p=0.31$), the bladder
+$V_{75}$ from 12.7\% to 6.8\% and from 18.3\% to 12.7\%, and PTV homogeneity improves (HI 0.05 vs.\ 0.11 on CERR,
+0.11 vs.\ 0.14 on TRT; $V_{107\%}$ 0.8\% vs.\ 2.0\% on TRT). $D_{98}$ is equivalent ($p=0.33$ on both sets). The
+remaining difference is the coverage margin: the proposed plans sit exactly at $D_{95}=72.2$~Gy, since the GS does
+not reward over-coverage, and their median PTV dose is lower ($D_{50}$ 73.6 vs.\ 76.2~Gy on CERR, 75.4 vs.\ 77.1~Gy on
+TRT). Section~\ref{sec:coverage} compares the methods at matched median coverage.
 
 \IfFileExists{tables/indicators.tex}{\input{tables/indicators.tex}}{\todo{Table of clinical indicators (proposed vs.\
 $z$) pending: \texttt{experiments/run\_v3\_fm.sh}.}}
@@ -381,6 +384,10 @@ $z$) pending: \texttt{experiments/run\_v3\_fm.sh}.}}
 \caption{Mean dose--volume histograms of the proposed method and of $z$ (irace) on CERR (top) and TRT (bottom).}
 \label{fig:dvh}
 \end{figure}}{}
+
+\subsection{Matched coverage}\label{sec:coverage}
+
+\todo{Variant with $D_{50}\ge76$~Gy (ICRU 83) pending: \texttt{experiments/run\_coverage.sh}.}
 
 \section{Discussion}
 

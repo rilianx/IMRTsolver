@@ -25,7 +25,7 @@ def fmo(dirn, key, ds):
     return d, st.mean(t), [sum(v >= 0.5 for v in d.values()), len(d)]
 for ds in ("cerr", "trt"):
     ref, tref, naref = camp(f"v3_full_{ds}", "fmo_v3")
-    rows = [("z (irace)", *camp(f"curvef_z_{ds}")), ("GS ILS, uniform start", *camp(f"curvef_uni_{ds}")),
+    rows = [("z (irace, previous tuning)", *camp(f"curvef_z_{ds}")), ("z (irace, retuned)", *camp(f"z2_{ds}")), ("GS ILS, uniform start", *camp(f"curvef_uni_{ds}")),
             ("continuous FMO, all voxels (not deliverable)", *fmo("fmo_ptv_cpu", "fmo", ds)),
             ("rounded FMO (final pipeline)", *fmo("fmo_v3", "rounded", ds)),
             ("FMO + GS ILS (final)", ref, tref, naref)]
