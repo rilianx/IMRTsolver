@@ -875,3 +875,7 @@ DAO + λ·Σ pesos de apertura, λ = ρ·f0/MU0 (plan secuenciado), R61, 5 nivel
 
 → A igual MU (~93–97) el propuesto es mejor en todos los pacientes (TRT 37/38). matRad gana en TRT solo con ~2x MU.
 Paper: párrafo Plan complexity, figura (líneas punteadas), abstract, conclusiones, limitaciones.
+
+Curva fina (ρ = 0.2, 0.5, 0.7, 1.5): TRT 125 MU −0.145 (31/38 matRad mejor); 106 MU −0.137 (12/38, p=0.046 a favor
+del propuesto); 103 MU −0.133 (9/38); 93 MU −0.120 (0/38, por paciente +0.014..+0.026). CERR 89–79 MU: −0.137..−0.127.
+Cruce en TRT ≈ 110 MU (propuesto 93 MU).
