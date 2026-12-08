@@ -682,3 +682,25 @@ Ablación: 3 semillas, TRT sin TRT004; componentes de la FMO con 50k evaluacione
 (mejor/peor que el completo; Wilcoxon pareado por instancia.) Todos los componentes aportan salvo el piso, que puede
 omitirse del método (queda "muestreo 10%"). Curvas: `curve_final3_{cerr,trt}.png` (el método final domina a todas las
 versiones en todo instante; en TRT002 llega a −0.116 en ~60 s, lo que el ILS uniforme logra en ~500 s).
+
+## Cobertura igualada: D50 >= 76 Gy (run_coverage.sh)
+
+Método final con criterio de admisibilidad extra `D 50 2 76.0` (ICRU 83) en el GS del FMO, de la búsqueda y de la
+evaluación (`eval_functions/hd/gs_{ils,oar}_ptv_0.5_d50.txt`); 50k, 3 semillas, con dosis. En los conv, gs_oar es la columna 10.
+GS extendido recalculado desde los .fm (gscore.py), TRT sin TRT004:
+
+| | CERR (14) | TRT (40) |
+|---|---|---|
+| z2 (irace, GS final) | -0.0294 (42/42 adm) | -0.0605 (118/120 adm) |
+| v3 (sin criterio) | +1.016 (0/42 adm) | +0.676 (34/120 adm) |
+| v3d50 | **-0.1277** (42/42) | **-0.1350** (120/120) |
+
+v3d50 mejor que z2 en 54/54 instancias. TRT004: v3d50 admisible 30/30 (-0.135), z2 0/30.
+Bajo el GS estándar v3d50 pierde poco: CERR -0.1277 vs -0.1526 (v3), TRT -0.1350 vs -0.1409.
+
+Indicadores z2 → v3d50 (indicators_v3d50z2_*.csv; tabla paper/tables/coverage.tex):
+- D50 PTV 76.2 → 76.0 (CERR), 77.1 → 76.5 (TRT).
+- Dmean recto 44.2 → 28.6 y 34.8 → 27.5; vejiga 45.5 → 30.1 y 38.2 → 30.6.
+- V75 recto 11.0 → 10.4 (CERR), 4.9 → 5.5 (TRT, peor); V75 vejiga 12.7 vs 13.1 (p=0.54), 18.3 → 17.1.
+- Recto V70 TRT 10.3 → 11.8 (peor). D98 69.8 vs 71.0 (CERR), 69.3 vs 70.2 (TRT).
+- Respecto de v3: subir D50 a 76 baja aún más la Dmean (30.2 → 28.6) pero sube V75 recto/vejiga (5.0 → 10.4, 6.8 → 13.1 en CERR).

@@ -387,7 +387,27 @@ $z$) pending: \texttt{experiments/run\_v3\_fm.sh}.}}
 
 \subsection{Matched coverage}\label{sec:coverage}
 
-\todo{Variant with $D_{50}\ge76$~Gy (ICRU 83) pending: \texttt{experiments/run\_coverage.sh}.}
+The proposed plans meet $D_{95}=72.2$~Gy exactly and have a lower median PTV dose than those of $z$, so part of
+their OAR sparing could come from a lower tumor dose. To compare at matched coverage, we added the admissibility
+criterion $D_{50}\ge76$~Gy (ICRU 83 prescribes to the median dose~\cite{icru83}) to the GS of the FMO, of the search
+and of the evaluation, and reran the whole method with the same budget (\texttt{experiments/run\_coverage.sh}).
+All runs of this variant are admissible, with median doses of 76.0~Gy (CERR) and 76.5~Gy (TRT), against 76.2 and
+77.1~Gy for $z$. Under the extended GS, the variant obtains $-0.128$ (CERR) and $-0.135$ (TRT, without TRT004)
+against $-0.029$ and $-0.061$ for $z$; it is better on all 54 instances, and on TRT004 it is admissible in all 30
+runs while $z$ is in none.
+
+Table~\ref{tab:coverage} reports the indicators. At matched median dose, the mean rectum dose drops from 44.2 to
+28.6~Gy (CERR) and from 34.8 to 27.5~Gy (TRT), and the mean bladder dose from 45.5 to 30.1~Gy and from 38.2 to
+30.6~Gy; the bladder volumes $V_{65}$--$V_{80}$ remain lower on TRT. The price of the higher median dose is paid in the
+high-dose volumes: compared with the proposed method without the criterion, the rectum and bladder $V_{75}$ grow
+(CERR: 5.0 to 10.4\% and 6.8 to 13.1\%), to the level of $z$ (rectum $V_{75}$ 10.4 vs.\ 11.0\%, bladder 13.1 vs.\
+12.7\%, $p=0.54$), and on TRT the rectum $V_{70}$ and $V_{75}$ are slightly higher than those of $z$ (11.8 vs.\
+10.3\% and 5.5 vs.\ 4.9\%). The coverage indicators below the median are slightly lower than those of $z$ ($D_{98}$
+69.8 vs.\ 71.0~Gy on CERR), since the GS only asks for $D_{95}\ge72.2$~Gy, and the PTV is more homogeneous (lower
+$D_2$, $D_{\max}$ and $V_{107\%}$). In short, the advantage in mean OAR doses does not come from a lower tumor dose;
+the high-dose volumes are what the median constraint trades away, and the trade-off is set by the GS criteria.
+
+\IfFileExists{tables/coverage.tex}{\input{tables/coverage.tex}}{}
 
 \section{Discussion}
 
