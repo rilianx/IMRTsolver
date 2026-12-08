@@ -739,3 +739,22 @@ Figuras: experiments/cort_dvh_v1.png, cort_dvh_v2.png. En ambas versiones el mé
 siguen las prioridades del GS (lo que no se penaliza recibe dosis).
 Paper: sección "Public case: CORT prostate" con ambas versiones (tabla paper/tables/cort.tex de
 experiments/cort/cort_table.py; DVH paper/figs/dvh_cort_v{1,2}.pdf). Se declara que v2 se definió después de ver v1.
+
+## Comparador fuerte: estilo matRad (matrad_baseline.py, run_matrad.sh)
+
+FMO cuadrática (desviación cuadrática PTV, sobredosis cuadrática PTV caliente/vejiga/recto, normalizada por vóxeles;
+L-BFGS-B, todos los vóxeles, 0 ≤ x ≤ 28) + estratificación a 5 niveles del máximo de cada haz y secuenciación (Xia-Verhey)
++ normalización a la admisibilidad. irace (scenario-m.txt, banco TRT20, 1500 experimentos), élite 58: wb 0.0056,
+wr 0.0171, tb 11.15, tr 19.66, dref 75.71, whot 0.128, dhot 74.42.
+
+| | CERR | TRT (sin TRT004) |
+|---|---|---|
+| matRad-style | -0.0648 (9.6 s) | -0.0813 (5.6 s) |
+| z2 | -0.0294 | -0.0788 |
+| propuesto | -0.1526 | -0.1409 |
+
+Propuesto mejor en 54/54; por paciente +0.088 (CERR), +0.091, +0.048, +0.053, +0.046 (TRT001,2,3,5); TRT004 ambos
+admisibles: -0.131 vs -0.029. Segmentos 47 / 44 (vs ≤25), MU 112 / 126 (vs 81 / 93).
+Indicadores (indicators_matradv3_*.csv): Dmean recto 30.6 vs 30.2 (CERR, p=0.10), 26.6 vs 28.7 (TRT, matRad mejor);
+V50-V70 recto menores con matRad; propuesto con muchos menos puntos calientes (PTV V107 8.8% vs 0.8% TRT, Dmax 86.9 vs
+79.5) y menores V75/V80 de recto y vejiga.

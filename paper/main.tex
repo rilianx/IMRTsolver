@@ -43,7 +43,8 @@ gradient of the GS, a gradient-ranked swap move and an exact admissibility filte
 surrogate of the GS solved as a linear program on a 10\% voxel sample with a total-variation penalty, rounded to a
 deliverable plan whose level values are re-optimized by a small linear program. On 14 CERR and 40 TRT prostate
 instances the method reaches a mean GS of $-0.153$ and $-0.141$ in about one minute, against $-0.029$ and
-$-0.079$ for a quadratic penalty tuned with irace on the same score and $-0.116$/$-0.117$ for the local search from a
+$-0.079$ for a quadratic penalty tuned with irace on the same score, $-0.065$ and $-0.081$ for a matRad-style
+two-stage pipeline (quadratic FMO and leaf sequencing) tuned in the same way, and $-0.116$/$-0.117$ for the local search from a
 uniform plan; every component is significant in an ablation. The clinical indicators show large organ-at-risk dose
 reductions with PTV coverage and homogeneity within ICRU~83 limits.
 \end{abstract}
@@ -241,7 +242,13 @@ the same ILS, with its weights, targets and ILS parameters tuned by irace~\cite{
 to minimize the final GS with the same budget of 50\,000 evaluations per run (1500 runs); the tuning could also
 enable gradient guidance with the exact gradient of the penalty, and selected it. A previous tuning on an earlier
 version of the GS with 10\,000 evaluations gave the same test results ($-0.029$ and $-0.076$). (ii) The GS ILS from a uniform plan. (iii) The continuous FMO on all voxels (not
-deliverable). (iv) The rounded FMO of our pipeline (no ILS). The GS ILS parameters (perturbation size 4, swap
+deliverable). (iv) The rounded FMO of our pipeline (no ILS). (v) A two-stage pipeline in the style of
+matRad~\cite{wieser2017}: fluence map optimization of squared deviation (PTV) and squared overdosing (PTV hot
+spots, bladder, rectum) objectives normalized by the number of voxels, solved with L-BFGS-B on all voxels with the
+intensity bound of the model; stratification of each beam into five equal levels of its maximum and leaf sequencing
+(Xia and Verhey), so a level may need several segments; and normalization of the plan by the smallest factor that
+makes it admissible. Its four weights, three dose thresholds and PTV reference were tuned with irace on the same
+bank and budget of experiments as $z$ (\texttt{experiments/matrad\_baseline.py}, \texttt{irace/scenario-m.txt}). The GS ILS parameters (perturbation size 4, swap
 candidates 11, acceptance threshold $10^{-5}$, neighborhood probabilities) were also tuned with irace on the bank.
 
 \paragraph{Protocol.} Three seeds per instance and 50\,000 evaluations per run (10\,000 for the ablation of the
@@ -271,6 +278,7 @@ $z$ (irace) & $-0.029$ & 0/42 & 0/14 ($1\mathrm{e}{-4}$) & 28.2 \\
 GS ILS, uniform start & $-0.116$ & 0/42 & 0/14 ($1\mathrm{e}{-4}$) & 55.6 \\
 continuous FMO, all voxels (not deliverable) & $-0.160$ & 0/14 & 14/0 ($1\mathrm{e}{-4}$) & 337.4 \\
 rounded FMO (proposed pipeline, no ILS) & $-0.132$ & 0/14 & 0/14 ($1\mathrm{e}{-4}$) & 5.9 \\
+matRad-style FMO + sequencing (irace) & $-0.065$ & 0/14 & 0/14 ($1\mathrm{e}{-4}$) & 9.6 \\
 \textbf{proposed} & $\mathbf{-0.153}$ & 0/42 & & 64.2 \\
 \midrule
 \multicolumn{5}{l}{\emph{TRT (40 instances)}}\\
@@ -278,6 +286,7 @@ $z$ (irace) & $-0.079$ & 0/120 & 0/40 ($2\mathrm{e}{-12}$) & 22.2 \\
 GS ILS, uniform start & $-0.117$ & 0/120 & 1/39 ($4\mathrm{e}{-12}$) & 47.0 \\
 continuous FMO, all voxels (not deliverable) & $-0.132$ & 0/40 & 29/11 ($0.48$) & 187.2 \\
 rounded FMO (proposed pipeline, no ILS) & $-0.091$ & 0/40 & 0/40 ($2\mathrm{e}{-12}$) & 4.0 \\
+matRad-style FMO + sequencing (irace) & $-0.081$ & 0/40 & 0/40 ($2\mathrm{e}{-12}$) & 5.6 \\
 \textbf{proposed} & $\mathbf{-0.141}$ & 0/120 & & 49.8 \\
 \bottomrule
 \end{tabular}
@@ -289,6 +298,19 @@ tuned penalty $z$ and than the GS ILS from a uniform plan on every CERR instance
 instances. The ILS improves the rounded FMO by 0.02 (CERR) and 0.05 (TRT). On TRT it is statistically equivalent to
 the continuous FMO, which is not deliverable and needs 3--6 minutes; on CERR the continuous FMO remains better,
 which quantifies the cost of deliverability (five levels, unimodal rows).
+
+\paragraph{Two-stage comparator.} The tuned matRad-style pipeline obtains $-0.065$ (CERR) and $-0.081$ (TRT), better
+than $z$ on CERR and similar on TRT, in 5--10 seconds, and the proposed method is better on every instance (per
+patient by 0.046--0.091; on TRT004 both are admissible, $-0.131$ vs.\ $-0.029$). The comparison of indicators is
+more balanced than with $z$ (\texttt{experiments/indicators.py}): the two-stage plans have similar mean OAR doses (rectum
+30.6 vs.\ 30.2~Gy on CERR, $p=0.10$, and lower on TRT, 26.6 vs.\ 28.7~Gy; bladder 31.9 vs.\ 30.9~Gy on CERR and
+31.1 vs.\ 30.7~Gy on TRT, $p=0.06$) and lower intermediate volumes (rectum $V_{60}$
+22.8 vs.\ 27.2\% on CERR, 18.0 vs.\ 21.8\% on TRT), while the proposed plans have far fewer hot spots (PTV
+$V_{107\%}$ 0.8 vs.\ 8.8\% and $D_{\max}$ 79.5 vs.\ 86.9~Gy on TRT; 0 vs.\ 1.5\% on CERR) and lower high-dose OAR
+volumes (rectum $V_{75}$ 5.0 vs.\ 13.4\% on CERR, 5.2 vs.\ 7.3\% on TRT; bladder $V_{80}$ 0.7 vs.\ 5.0\% on TRT).
+These are the criteria the GS weighs, which the quadratic objectives control only indirectly. The two-stage plans
+also need about twice as many segments (47 and 44 on average, against at most 25 in the IBO model) and more monitor
+units (112 vs.\ 81 intensity units on CERR, 126 vs.\ 93 on TRT).
 
 \paragraph{Per-patient analysis.} The 54 instances come from six patients (CERR and TRT001--TRT005), so instances of
 the same patient are not independent. Per patient, the mean GS difference of $z$ minus the proposed method is
