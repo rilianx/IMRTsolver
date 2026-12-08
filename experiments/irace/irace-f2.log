@@ -50,3 +50,373 @@
 +-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
 |x|          1|         14|          1|  -0.03386040000|         14|00:00:57|   NA|  NA|    NA|
 |x|          2|         14|          1|  -0.05514970000|         28|00:01:35|+0.97|0.99|0.1761|
+|x|          3|         14|          1|  -0.04398740000|         42|00:00:56|+0.98|0.99|0.1173|
+|x|          4|         14|          1|  -0.04055417500|         56|00:01:01|+0.98|0.99|0.0880|
+|x|          5|         14|          1|    0.1759206600|         70|00:01:00|+0.89|0.91|0.2639|
+|x|          6|         14|          1|    0.1349643167|         84|00:01:20|+0.89|0.91|0.2954|
+|x|          7|         14|          1|   0.09783812857|         98|00:00:35|+0.90|0.91|0.2840|
+|x|          8|         14|          1|   0.07712903750|        112|00:01:23|+0.90|0.91|0.2815|
+|x|          9|         14|          5|    0.1965491578|        126|00:01:02|+0.87|0.89|0.3118|
+|x|         10|         14|          1|    0.1629134100|        140|00:01:04|+0.88|0.89|0.2999|
+|x|         11|         14|          1|    0.1410697727|        154|00:01:17|+0.88|0.89|0.2948|
+|x|         12|         14|          1|    0.1232095167|        168|00:01:35|+0.89|0.90|0.2841|
+|x|         13|         14|          1|    0.1044146308|        182|00:00:33|+0.89|0.90|0.2744|
+|x|         14|         14|          5|    0.1846594886|        196|00:00:59|+0.88|0.89|0.2920|
+|x|         15|         14|          5|    0.1692941227|        210|00:01:38|+0.88|0.89|0.2829|
+|x|         16|         14|          5|    0.2217626150|        224|00:00:56|+0.87|0.88|0.2953|
+|x|         17|         14|          5|    0.2027892259|        238|00:00:35|+0.88|0.88|0.2907|
+|x|         18|         14|          5|    0.1858336578|        252|00:00:35|+0.88|0.89|0.2854|
+|x|         19|         14|          1|    0.1585479000|        266|00:01:26|+0.88|0.89|0.2798|
+|-|         20|          3|          1|    0.1470640950|        280|00:01:38|+0.23|0.27|0.5395|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+Best-so-far configuration:           1    mean value:     0.1470640950
+Description of the best-so-far configuration:
+  .ID.  eps    pr1 psize   wptv     zo1     zo2 zminptv  dzptv targ .PARENT.
+1    1 1e-5 0.2755     3 8.0863 65.7403 62.7076 76.9043 0.4764    0       NA
+
+# 2026-12-08 02:24:14 UTC: Elite configurations (first number is the configuration ID; listed from best to worst according to the sum of ranks):
+   eps    pr1 psize    wptv     zo1     zo2 zminptv  dzptv targ
+1 1e-5 0.2755     3  8.0863 65.7403 62.7076 76.9043 0.4764    0
+5 1e-5 0.8271     8  9.1513 56.6527 50.9693 78.8149 4.6842    1
+7 1e-3 0.9459     4 16.2763 34.1527 28.4693 79.8149 5.6842    1
+# 2026-12-08 02:24:14 UTC: Iteration 2 of 5
+# experimentsUsed: 280
+# remainingBudget: 1220
+# currentBudget: 305
+# nbConfigurations: 16
+# Markers:
+     x No test is performed.
+     c Configurations are discarded only due to capping.
+     - The test is performed and some configurations are discarded.
+     = The test is performed but no configuration is discarded.
+     ! The test is performed and configurations could be discarded but elite configurations are preserved.
+     . Alive configurations were already evaluated on this instance and nothing is discarded.
+     : All alive configurations are elite, but some need to be evaluated on this instance.
+
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+| |   Instance|      Alive|       Best|       Mean best| Exp so far|  W time|  rho|KenW|  Qvar|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+|x|         21|         16|          1|  -0.07502200000|         16|00:01:19|   NA|  NA|    NA|
+|x|         20|         16|          1|  -0.07307510000|         29|00:01:06|+0.99|1.00|0.0000|
+|x|          7|         16|          1|  -0.09035640000|         42|00:00:25|+0.99|0.99|0.0001|
+|x|          4|         16|          1|  -0.07533092500|         55|00:00:42|+0.97|0.98|0.1811|
+|x|          5|         16|         22|    0.3538366800|         68|00:00:41|+0.86|0.89|0.3007|
+|x|         16|         16|          5|    0.3049476000|         81|00:00:42|+0.85|0.87|0.3195|
+|x|          8|         16|         22|    0.3870461143|         94|00:00:56|+0.85|0.87|0.2999|
+|x|         10|         16|         22|    0.4640278500|        107|00:00:44|+0.86|0.88|0.3242|
+|x|         13|         16|         22|    0.4003779778|        120|00:00:25|+0.87|0.89|0.2981|
+|x|         19|         16|         22|    0.3523527300|        133|00:00:57|+0.87|0.88|0.2948|
+|x|          9|         16|         22|    0.4130279364|        146|00:00:41|+0.85|0.86|0.3075|
+|x|         15|         16|         22|    0.3731733667|        159|00:01:05|+0.86|0.87|0.2979|
+|x|          1|         16|         22|    0.4214284923|        172|00:00:42|+0.86|0.87|0.3121|
+|x|         17|         16|         22|    0.3830778143|        185|00:00:24|+0.86|0.87|0.3023|
+|x|         12|         16|         22|    0.3532159333|        198|00:01:03|+0.87|0.88|0.2891|
+|x|          3|         16|         22|    0.3937805625|        211|00:00:42|+0.88|0.88|0.2984|
+|x|         18|         16|         22|    0.3635313529|        224|00:00:24|+0.88|0.89|0.2871|
+|x|         14|         16|         22|    0.3996590556|        237|00:00:43|+0.87|0.87|0.2998|
+|x|          6|         16|         22|    0.3746392421|        250|00:00:56|+0.86|0.87|0.2966|
+|-|          2|          4|         22|    0.3522315350|        263|00:01:06|+0.20|0.24|0.6413|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+Best configuration for the instances in this race: 22
+Best-so-far configuration:           1    mean value:     0.1364885667
+Description of the best-so-far configuration:
+  .ID.  eps    pr1 psize   wptv     zo1     zo2 zminptv  dzptv targ .PARENT.
+1    1 1e-5 0.2755     3 8.0863 65.7403 62.7076 76.9043 0.4764    0       NA
+
+# 2026-12-08 02:40:06 UTC: Elite configurations (first number is the configuration ID; listed from best to worst according to the sum of ranks):
+    eps    pr1 psize    wptv     zo1     zo2 zminptv  dzptv targ
+1  1e-5 0.2755     3  8.0863 65.7403 62.7076 76.9043 0.4764    0
+5  1e-5 0.8271     8  9.1513 56.6527 50.9693 78.8149 4.6842    1
+7  1e-3 0.9459     4 16.2763 34.1527 28.4693 79.8149 5.6842    1
+22 1e-5 0.5522    10 16.9859 39.4832 42.2788 77.8530 3.9164    1
+# 2026-12-08 02:40:06 UTC: Iteration 3 of 5
+# experimentsUsed: 543
+# remainingBudget: 957
+# currentBudget: 319
+# nbConfigurations: 17
+# Markers:
+     x No test is performed.
+     c Configurations are discarded only due to capping.
+     - The test is performed and some configurations are discarded.
+     = The test is performed but no configuration is discarded.
+     ! The test is performed and configurations could be discarded but elite configurations are preserved.
+     . Alive configurations were already evaluated on this instance and nothing is discarded.
+     : All alive configurations are elite, but some need to be evaluated on this instance.
+
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+| |   Instance|      Alive|       Best|       Mean best| Exp so far|  W time|  rho|KenW|  Qvar|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+|x|         22|         17|          1|   -0.1173890000|         17|00:00:36|   NA|  NA|    NA|
+|x|         11|         17|          1|  -0.09737780000|         31|00:01:07|+0.85|0.93|0.0003|
+|x|         17|         17|          1|   -0.1105638667|         44|00:00:29|+0.91|0.94|0.0002|
+|x|         10|         17|          1|  -0.08896745000|         57|00:00:53|+0.86|0.90|0.1755|
+|x|          8|         17|          1|  -0.08474088000|         70|00:01:07|+0.87|0.90|0.1409|
+|x|          3|         17|          1|  -0.07422786667|         83|00:00:51|+0.86|0.89|0.1879|
+|x|          4|         17|          1|  -0.06794595714|         96|00:00:49|+0.87|0.88|0.2013|
+|x|         13|         17|          1|  -0.07459321250|        109|00:00:28|+0.87|0.89|0.1880|
+|x|          6|         17|          1|  -0.07406256667|        122|00:01:01|+0.87|0.88|0.1761|
+|x|         15|         17|          1|  -0.07414243000|        135|00:01:15|+0.87|0.88|0.1735|
+|x|          9|         17|          1|   0.02680506364|        148|00:00:49|+0.81|0.83|0.1930|
+|x|         19|         17|          1|   0.01776256667|        161|00:01:02|+0.82|0.83|0.1807|
+|x|          7|         17|          1|  0.006787061538|        174|00:00:28|+0.83|0.84|0.1694|
+|x|          1|         17|          1|  0.003883671429|        187|00:00:50|+0.83|0.84|0.1855|
+|x|         16|         17|          1|   0.07265676000|        200|00:00:49|+0.80|0.81|0.2513|
+|x|         18|         17|          1|   0.06007458750|        213|00:00:30|+0.81|0.82|0.2395|
+|x|          2|         17|          1|   0.05204437647|        226|00:01:13|+0.81|0.82|0.2287|
+|x|         12|         17|          1|   0.04508339444|        239|00:01:13|+0.82|0.83|0.2239|
+|x|          5|         17|          1|   0.09754321579|        252|00:00:46|+0.79|0.80|0.2330|
+|-|         14|          6|          1|    0.1447510550|        265|00:00:47|+0.12|0.17|0.8030|
+|-|         21|          4|          1|    0.1342856714|        267|00:00:18|+0.24|0.28|0.6296|
+|.|         20|          4|          1|    0.1249486773|        267|00:00:00|+0.25|0.28|0.6154|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+Best-so-far configuration:           1    mean value:     0.1249486773
+Description of the best-so-far configuration:
+  .ID.  eps    pr1 psize   wptv     zo1     zo2 zminptv  dzptv targ .PARENT.
+1    1 1e-5 0.2755     3 8.0863 65.7403 62.7076 76.9043 0.4764    0       NA
+
+# 2026-12-08 02:57:37 UTC: Elite configurations (first number is the configuration ID; listed from best to worst according to the sum of ranks):
+    eps    pr1 psize    wptv     zo1     zo2 zminptv  dzptv targ
+1  1e-5 0.2755     3  8.0863 65.7403 62.7076 76.9043 0.4764    0
+22 1e-5 0.5522    10 16.9859 39.4832 42.2788 77.8530 3.9164    1
+5  1e-5 0.8271     8  9.1513 56.6527 50.9693 78.8149 4.6842    1
+7  1e-3 0.9459     4 16.2763 34.1527 28.4693 79.8149 5.6842    1
+# 2026-12-08 02:57:37 UTC: Iteration 4 of 5
+# experimentsUsed: 810
+# remainingBudget: 690
+# currentBudget: 345
+# nbConfigurations: 18
+# Markers:
+     x No test is performed.
+     c Configurations are discarded only due to capping.
+     - The test is performed and some configurations are discarded.
+     = The test is performed but no configuration is discarded.
+     ! The test is performed and configurations could be discarded but elite configurations are preserved.
+     . Alive configurations were already evaluated on this instance and nothing is discarded.
+     : All alive configurations are elite, but some need to be evaluated on this instance.
+
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+| |   Instance|      Alive|       Best|       Mean best| Exp so far|  W time|  rho|KenW|  Qvar|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+|x|         23|         18|          5|     1.005650000|         18|00:01:02|   NA|  NA|    NA|
+|x|         16|         18|          5|     1.007220000|         32|00:00:50|+0.93|0.96|0.0555|
+|x|         15|         18|          5|    0.6562063333|         46|00:01:21|+0.45|0.64|0.3838|
+|x|          8|         18|         22|    0.4723581250|         60|00:01:11|+0.47|0.60|0.3755|
+|x|          3|         18|         49|    0.3750221400|         74|00:00:51|+0.50|0.60|0.4300|
+|x|         11|         18|         43|    0.2940346167|         88|00:01:10|+0.55|0.62|0.3728|
+|x|         10|         18|         43|    0.2469140857|        102|00:00:51|+0.58|0.64|0.3923|
+|x|         14|         18|         49|    0.3507575500|        116|00:00:52|+0.51|0.58|0.4369|
+|x|         18|         18|         43|    0.2929409556|        130|00:00:29|+0.54|0.59|0.4112|
+|x|         22|         18|         49|    0.2591488500|        144|00:00:30|+0.56|0.61|0.3864|
+|x|          2|         18|         43|    0.2243369455|        158|00:01:17|+0.59|0.63|0.3628|
+|x|          4|         18|         43|    0.2029403167|        172|00:00:50|+0.61|0.64|0.3770|
+|x|         12|         18|         43|    0.1817046462|        186|00:01:18|+0.63|0.66|0.3675|
+|x|          9|         18|         49|    0.2468639500|        200|00:00:51|+0.59|0.62|0.3836|
+|x|         21|         18|         43|    0.2214696333|        214|00:01:15|+0.61|0.63|0.3681|
+|x|          1|         18|         43|    0.2054805937|        228|00:00:50|+0.62|0.64|0.3771|
+|x|         20|         18|         49|    0.1944088306|        242|00:01:16|+0.62|0.64|0.3749|
+|x|         13|         18|         49|    0.1774762844|        256|00:00:28|+0.63|0.65|0.3621|
+|x|         19|         18|         49|    0.1637624274|        270|00:01:06|+0.64|0.66|0.3507|
+|-|          6|          7|         49|    0.1517798760|        284|00:01:12|+0.18|0.22|0.7544|
+|!|         17|          7|         43|    0.1839989762|        287|00:00:09|+0.20|0.24|0.7324|
+|!|          7|          7|         43|    0.1702687955|        290|00:00:09|+0.22|0.26|0.7120|
+|-|          5|          4|         43|    0.2076205870|        293|00:00:15|+0.02|0.06|0.7508|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+Best-so-far configuration:          43    mean value:     0.2076205870
+Description of the best-so-far configuration:
+   .ID.  eps    pr1 psize    wptv     zo1     zo2 zminptv  dzptv targ .PARENT.
+43   43 1e-5 0.2728     3 16.7782 67.8726 50.5464 75.5284 2.3913    1        1
+
+# 2026-12-08 03:17:50 UTC: Elite configurations (first number is the configuration ID; listed from best to worst according to the sum of ranks):
+    eps    pr1 psize    wptv     zo1     zo2 zminptv  dzptv targ
+43 1e-5 0.2728     3 16.7782 67.8726 50.5464 75.5284 2.3913    1
+54 1e-5 0.5999    10 16.5195 48.8354 51.7556 77.1456 1.6656    0
+1  1e-5 0.2755     3  8.0863 65.7403 62.7076 76.9043 0.4764    0
+49 1e-5 0.3453     8 18.8856 57.9295 43.2251 77.3244 3.6219    1
+# 2026-12-08 03:17:50 UTC: Iteration 5 of 5
+# experimentsUsed: 1103
+# remainingBudget: 397
+# currentBudget: 397
+# nbConfigurations: 19
+# Markers:
+     x No test is performed.
+     c Configurations are discarded only due to capping.
+     - The test is performed and some configurations are discarded.
+     = The test is performed but no configuration is discarded.
+     ! The test is performed and configurations could be discarded but elite configurations are preserved.
+     . Alive configurations were already evaluated on this instance and nothing is discarded.
+     : All alive configurations are elite, but some need to be evaluated on this instance.
+
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+| |   Instance|      Alive|       Best|       Mean best| Exp so far|  W time|  rho|KenW|  Qvar|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+|x|         24|         19|         55|   -0.1143030000|         19|00:01:47|   NA|  NA|    NA|
+|x|         21|         19|         43|  -0.08943545000|         34|00:01:41|+0.69|0.84|0.3261|
+|x|          2|         19|         64|  -0.08614713333|         49|00:01:41|+0.75|0.83|0.2179|
+|x|         20|         19|         64|  -0.08588605000|         64|00:01:39|+0.74|0.81|0.2219|
+|x|         23|         19|         64|    0.1346211600|         79|00:01:03|+0.55|0.64|0.3045|
+|x|          3|         19|         64|    0.1096351333|         94|00:01:04|+0.58|0.65|0.2890|
+|x|         22|         19|         64|   0.07694754286|        109|00:00:38|+0.60|0.66|0.2527|
+|x|          7|         19|         69|   0.05394803750|        124|00:00:39|+0.62|0.67|0.2685|
+|x|         14|         19|         69|    0.1621315889|        139|00:01:06|+0.54|0.60|0.2947|
+|x|         11|         19|         64|    0.1346798300|        154|00:01:27|+0.55|0.59|0.2900|
+|x|          5|         19|         64|    0.2156316636|        169|00:01:07|+0.51|0.56|0.3003|
+|x|         17|         19|         64|    0.1864502750|        184|00:00:39|+0.53|0.57|0.2919|
+|x|         18|         19|         64|    0.1630049462|        199|00:00:38|+0.54|0.58|0.3004|
+|x|         16|         19|         64|    0.2245660214|        214|00:01:07|+0.51|0.55|0.3000|
+|x|         15|         19|         64|    0.2043552133|        229|00:01:45|+0.53|0.57|0.2856|
+|x|         19|         19|         64|    0.1855875438|        244|00:01:33|+0.54|0.57|0.2807|
+|x|          8|         19|         64|    0.1696562706|        259|00:01:31|+0.55|0.57|0.2749|
+|x|          1|         19|         64|    0.1590939778|        274|00:01:06|+0.55|0.58|0.2682|
+|x|          9|         19|         64|    0.2045653474|        289|00:01:08|+0.53|0.55|0.2718|
+|-|         10|          7|         64|    0.1932371500|        304|00:01:06|+0.09|0.13|0.8076|
+|!|         12|          7|         64|    0.1800566048|        307|00:00:30|+0.10|0.14|0.7919|
+|!|          4|          7|         64|    0.1710614364|        310|00:00:19|+0.09|0.13|0.7951|
+|!|         13|          7|         64|    0.1587568957|        313|00:00:11|+0.09|0.13|0.8000|
+|-|          6|          4|         64|    0.1483426542|        316|00:00:26|+0.01|0.05|0.7590|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+Best-so-far configuration:          64    mean value:     0.1483426542
+Description of the best-so-far configuration:
+   .ID.  eps    pr1 psize    wptv     zo1     zo2 zminptv dzptv targ .PARENT.
+64   64 1e-5 0.1849     5 18.4473 67.9543 45.1007 76.5196 3.183    1       43
+
+# 2026-12-08 03:43:54 UTC: Elite configurations (first number is the configuration ID; listed from best to worst according to the sum of ranks):
+    eps    pr1 psize    wptv     zo1     zo2 zminptv  dzptv targ
+64 1e-5 0.1849     5 18.4473 67.9543 45.1007 76.5196 3.1830    1
+67 1e-5 0.3750     1 13.9509 67.6825 62.2070 75.0481 2.8937    1
+43 1e-5 0.2728     3 16.7782 67.8726 50.5464 75.5284 2.3913    1
+69 1e-6 0.2224     4 13.5319 59.6120 57.0151 76.1714 3.1268    1
+# 2026-12-08 03:43:54 UTC: Iteration 6 of 6
+# experimentsUsed: 1419
+# remainingBudget: 81
+# currentBudget: 81
+# nbConfigurations: 7
+# Markers:
+     x No test is performed.
+     c Configurations are discarded only due to capping.
+     - The test is performed and some configurations are discarded.
+     = The test is performed but no configuration is discarded.
+     ! The test is performed and configurations could be discarded but elite configurations are preserved.
+     . Alive configurations were already evaluated on this instance and nothing is discarded.
+     : All alive configurations are elite, but some need to be evaluated on this instance.
+
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+| |   Instance|      Alive|       Best|       Mean best| Exp so far|  W time|  rho|KenW|  Qvar|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+|x|         25|          7|         43|  -0.09197590000|          7|00:00:44|   NA|  NA|    NA|
+|x|         15|          7|         43|  -0.08480090000|         10|00:00:27|+0.04|0.52|0.6519|
+|x|         18|          7|         43|  -0.09917726667|         13|00:00:10|+0.33|0.56|0.4444|
+|x|         13|          7|         67|   -0.1069602000|         16|00:00:10|+0.38|0.54|0.3360|
+|x|         19|          7|         43|  -0.09996956000|         19|00:00:23|+0.11|0.29|0.6832|
+|x|         12|          7|         67|  -0.09881576667|         22|00:00:28|+0.19|0.33|0.6155|
+|x|          2|          7|         64|  -0.09329167143|         25|00:00:28|+0.24|0.35|0.5481|
+|x|          9|          7|         64|   0.04625103750|         28|00:00:16|+0.16|0.26|0.6259|
+|x|         24|          7|         64|   0.03081885556|         31|00:00:23|+0.13|0.22|0.6801|
+|x|         11|          7|         64|   0.01807562000|         34|00:00:23|+0.06|0.15|0.7640|
+|x|          8|          7|         64|  0.008682918182|         37|00:00:23|+0.08|0.17|0.7456|
+|x|         22|          7|         64| -0.001972158333|         40|00:00:10|+0.10|0.17|0.7199|
+|x|         10|          7|         43| -0.002507892308|         43|00:00:18|+0.12|0.19|0.6918|
+|x|          1|          7|         43| -0.004782685714|         46|00:00:18|+0.14|0.20|0.6638|
+|x|          4|          7|         43| -0.006625346667|         49|00:00:17|+0.17|0.22|0.6366|
+|x|          6|          7|         43|  -0.01222701250|         52|00:00:25|+0.11|0.17|0.6937|
+|x|         17|          7|         43|  -0.01887207059|         55|00:00:09|+0.12|0.17|0.6934|
+|x|          5|          7|         64|   0.03974741667|         58|00:00:17|+0.10|0.15|0.7048|
+|x|          3|          7|         43|   0.03540492105|         61|00:00:18|+0.12|0.16|0.6845|
+|-|         21|          5|         64|   0.03093042000|         64|00:00:32|-0.01|0.04|0.8104|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+Best-so-far configuration:          64    mean value:     0.1391917840
+Description of the best-so-far configuration:
+   .ID.  eps    pr1 psize    wptv     zo1     zo2 zminptv dzptv targ .PARENT.
+64   64 1e-5 0.1849     5 18.4473 67.9543 45.1007 76.5196 3.183    1       43
+
+# 2026-12-08 03:51:04 UTC: Elite configurations (first number is the configuration ID; listed from best to worst according to the sum of ranks):
+    eps    pr1 psize    wptv     zo1     zo2 zminptv  dzptv targ
+64 1e-5 0.1849     5 18.4473 67.9543 45.1007 76.5196 3.1830    1
+67 1e-5 0.3750     1 13.9509 67.6825 62.2070 75.0481 2.8937    1
+43 1e-5 0.2728     3 16.7782 67.8726 50.5464 75.5284 2.3913    1
+69 1e-6 0.2224     4 13.5319 59.6120 57.0151 76.1714 3.1268    1
+71 1e-6 0.2884     1 14.1930 66.6016 51.0874 76.1998 0.9408    1
+# 2026-12-08 03:51:04 UTC: Stopped because there is not enough budget left to race more than the minimum (5).
+# You may either increase the budget or set 'minNbSurvival' to a lower value.
+# Iteration: 7
+# nbIterations: 7
+# experimentsUsed: 1483
+# timeUsed: 0
+# remainingBudget: 17
+# currentBudget: 17
+# number of elites: 5
+# nbConfigurations: 5
+# Total CPU user time: 21827.23, CPU sys time: 118.513, Wall-clock time: 6546.296
+# 2026-12-08 03:51:04 UTC: Starting post-selection:
+# Configurations selected: 64, 67, 43, 69, 54, 1, 49, 22, 5.
+# Pending instances: 1, 1, 1, 1, 2, 2, 2, 3, 3.
+# 2026-12-08 03:51:04 UTC: seed: 1
+# Configurations: 9
+# Available experiments: 17
+# minSurvival: 1
+# Markers:
+     x No test is performed.
+     c Configurations are discarded only due to capping.
+     - The test is performed and some configurations are discarded.
+     = The test is performed but no configuration is discarded.
+     ! The test is performed and configurations could be discarded but elite configurations are preserved.
+     . Alive configurations were already evaluated on this instance and nothing is discarded.
+     : All alive configurations are elite, but some need to be evaluated on this instance.
+
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+| |   Instance|      Alive|       Best|       Mean best| Exp so far|  W time|  rho|KenW|  Qvar|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+|x|         24|          9|         43|   -0.1036550000|          2|00:00:15|   NA|  NA|    NA|
+|.|         14|          9|         43|    0.4661725000|          2|00:00:00|-0.38|0.31|1.4147|
+|.|          2|          9|         43|    0.2870098667|          2|00:00:00|-0.07|0.29|1.0287|
+|.|         13|          9|         43|    0.1899734000|          2|00:00:00|+0.02|0.27|0.9298|
+|.|         18|          9|         43|    0.1263927200|          2|00:00:00|+0.05|0.24|0.8248|
+|x|         25|          9|         67|   0.08779356667|          7|00:00:27|+0.15|0.29|0.7308|
+|.|          6|          9|         67|   0.06318734286|          7|00:00:00|+0.23|0.34|0.6466|
+|.|          1|          9|         67|   0.05072912500|          7|00:00:00|+0.26|0.35|0.6953|
+|.|          8|          9|         67|   0.03590555556|          7|00:00:00|+0.29|0.37|0.6467|
+|.|         19|          9|         67|   0.02365928000|          7|00:00:00|+0.33|0.40|0.6012|
+|.|          7|          9|         67|  0.008861709091|          7|00:00:00|+0.34|0.40|0.5825|
+|.|         12|          9|         67|  0.001581850000|          7|00:00:00|+0.36|0.41|0.5477|
+|.|         16|          9|         67|   0.08143786154|          7|00:00:00|+0.23|0.29|0.6725|
+|.|         17|          9|         67|   0.06603801429|          7|00:00:00|+0.25|0.30|0.6436|
+|.|         15|          9|         67|   0.05608376000|          7|00:00:00|+0.28|0.33|0.6111|
+|.|         21|          9|         67|   0.04794910625|          7|00:00:00|+0.30|0.35|0.5839|
+|.|          4|          9|         67|   0.04352091765|          7|00:00:00|+0.31|0.35|0.6021|
+|.|          5|          9|         67|   0.09896864444|          7|00:00:00|+0.23|0.27|0.6764|
+|.|         10|          9|         67|   0.09206518421|          7|00:00:00|+0.25|0.29|0.6817|
+|.|         11|          9|         67|   0.08321769000|          7|00:00:00|+0.27|0.31|0.6606|
+|.|          9|          9|         67|    0.1285468476|          7|00:00:00|+0.21|0.25|0.7130|
+|.|          3|          9|         67|    0.1210735273|          7|00:00:00|+0.22|0.26|0.7134|
+|.|         22|          9|         67|    0.1099818522|          7|00:00:00|+0.24|0.27|0.7070|
+|.|         20|          9|         67|    0.1020368250|          7|00:00:00|+0.24|0.27|0.7279|
+|.|         23|          9|         67|    0.1396121520|          7|00:00:00|+0.19|0.22|0.7606|
+|-|         26|          4|         64|    0.1331535692|         16|00:00:38|+0.01|0.05|0.7596|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+Best-so-far configuration:          64    mean value:     0.1331535692
+Description of the best-so-far configuration:
+   .ID.  eps    pr1 psize    wptv     zo1     zo2 zminptv dzptv targ .PARENT.
+64   64 1e-5 0.1849     5 18.4473 67.9543 45.1007 76.5196 3.183    1       43
+
+# 2026-12-08 03:52:25 UTC: Elite configurations (first number is the configuration ID; listed from best to worst according to the sum of ranks):
+    eps    pr1 psize    wptv     zo1     zo2 zminptv  dzptv targ
+64 1e-5 0.1849     5 18.4473 67.9543 45.1007 76.5196 3.1830    1
+43 1e-5 0.2728     3 16.7782 67.8726 50.5464 75.5284 2.3913    1
+67 1e-5 0.3750     1 13.9509 67.6825 62.2070 75.0481 2.8937    1
+69 1e-6 0.2224     4 13.5319 59.6120 57.0151 76.1714 3.1268    1
+# Total CPU user time: 22063.62, CPU sys time: 119.839, Wall-clock time: 6627.682
+# Best configurations (first number is the configuration ID; listed from best to worst according to the sum of ranks):
+    eps    pr1 psize    wptv     zo1     zo2 zminptv  dzptv targ
+64 1e-5 0.1849     5 18.4473 67.9543 45.1007 76.5196 3.1830    1
+43 1e-5 0.2728     3 16.7782 67.8726 50.5464 75.5284 2.3913    1
+67 1e-5 0.3750     1 13.9509 67.6825 62.2070 75.0481 2.8937    1
+69 1e-6 0.2224     4 13.5319 59.6120 57.0151 76.1714 3.1268    1
+# Best configurations as commandlines (first number is the configuration ID; listed from best to worst according to the sum of ranks):
+64 eps 1e-5 pr1 0.1849 psize 5 wptv 18.4473 zo1 67.9543 zo2 45.1007 zminptv 76.5196 dzptv 3.183 targ 1
+43 eps 1e-5 pr1 0.2728 psize 3 wptv 16.7782 zo1 67.8726 zo2 50.5464 zminptv 75.5284 dzptv 2.3913 targ 1
+67 eps 1e-5 pr1 0.375 psize 1 wptv 13.9509 zo1 67.6825 zo2 62.207 zminptv 75.0481 dzptv 2.8937 targ 1
+69 eps 1e-6 pr1 0.2224 psize 4 wptv 13.5319 zo1 59.612 zo2 57.0151 zminptv 76.1714 dzptv 3.1268 targ 1
+
+
+# Testing of elite configurations: 1 
+# Testing iteration configurations: FALSE 
+# 2026-12-08 03:52:25 UTC: No test instances, skip testing
