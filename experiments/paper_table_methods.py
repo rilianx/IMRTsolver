@@ -37,6 +37,8 @@ for ds in ("cerr", "trt"):
             ("rounded FMO (final pipeline)", *fmo("fmo_v3", "rounded", ds)),
             ("matRad-style: FMO + sequencing (irace)", *matrad(ds, "seq")),
             ("matRad-style: + segment weight opt. (irace)", *matrad(ds, "swo")),
+            ("real matRad DAO, default objectives", *matrad(ds, "real_dao")),
+            ("real matRad DAO, irace objectives (P59)", *matrad(ds, "realt_dao")),
             ("FMO + GS ILS (final)", ref, tref, naref)]
     print(f"\n{ds}")
     for lab, d, t, na in rows:

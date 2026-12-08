@@ -17,7 +17,7 @@ for s in cerr:experiments/cerr14.txt trt:experiments/trt_test50.txt; do
       MATRAD_OBJ=${v#*:} octave-cli --no-gui -q experiments/matrad_real/matrad_generic.m $MATRAD $WORK/out_$tag $(cat $c) > $c.log 2>&1 &
     done
     wait
-    python3 experiments/matrad_real/eval_real.py $L $WORK/out_$tag $ds$([ $tag = tuned ] && echo t)
+    python3 experiments/matrad_real/eval_real.py $L $WORK/out_$tag $ds$([ $tag = tuned ] && echo -tuned)
   done
 done
 echo matrad_real done

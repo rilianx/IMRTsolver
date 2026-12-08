@@ -814,3 +814,14 @@ A tiempo igualado (~10 s): propuesto -0.149 CERR (14/14), -0.135 TRT (26/40) vs 
 - Objetivos alineados al GS en matRad (dosis media + max DVH recto): peor (D95 58 Gy, cabezas femorales D2 68 Gy,
   inadmisible en v2).
 - Conclusión: en CORT un matRad estándar empata con el método en GS v2 y es clínicamente más equilibrado.
+
+## matRad real en CERR/TRT (mismas matrices de dosis)
+- experiments/matrad_real/: export_instance.py (nuestras matrices + posiciones de beamlets -> .mat),
+  matrad_generic.m (dij/stf/cst de matRad, FMO IPOPT -> Xia 5 -> DAO; MATRAD_OBJ = objetivos de matrad_baseline),
+  eval_real.py (GS normalizado a admisible); run_matrad_real.sh. TRT005_08 y _13: error de matRad (mapeo de hojas).
+- Objetivos por defecto (próstata matRad escalados a 76 Gy): DAO CERR -0.007, TRT -0.075 (38 inst.).
+  Reimplementación con esos objetivos en equidist00: +0.042 vs matRad -0.004 -> la brecha es de objetivos.
+- Objetivos irace P59 (como penalidades de matRad): DAO CERR -0.124 (propuesto -0.153, 14/14 mejor);
+  TRT -0.140 vs propuesto -0.140 en 38 inst. (matRad mejor 23/15, p=0.61). Por paciente (matRad - propuesto):
+  TRT001 +0.026, TRT002 -0.015, TRT003 -0.006, TRT004 +0.060, TRT005 -0.009.
+- matRad: ~31 aperturas (pesos continuos), MU 188 (CERR) / 217 (TRT) vs 81 / 93; 14-17 s en Octave.
