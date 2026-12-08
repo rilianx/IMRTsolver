@@ -1,0 +1,2 @@
+eps pr1 psize wptv zo1 zo2 zminptv dzptv targ
+1e-5 0.2755 3 8.0863 65.7403 62.7076 76.9043 0.4764 0
