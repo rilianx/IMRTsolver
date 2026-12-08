@@ -112,6 +112,14 @@ studied in the OR literature~\cite{ripsman2022}. Our intensity-based model sits 
 each distinct positive intensity of a beam defines an implicit aperture, and the number of levels bounds the number
 of apertures.
 
+\paragraph{Monitor units and plan complexity.} The number of monitor units and the modulation of the plan determine
+the treatment time, the leakage dose and the difficulty of verifying the plan~\cite{hall2003,mcniven2010}.
+Craft et al.~\cite{craft2007} studied the trade-off between plan quality and MU in FMO and showed that the MU can
+often be reduced substantially at a small loss of quality, but also that the loss grows quickly below some point.
+In FMO and DAO the MU are usually controlled by an additional penalty or constraint whose weight has to be chosen.
+In the intensity-based model the MU of a beam equal its maximum intensity, bounded by the integer range, and the
+number of segments is bounded by the number of levels; we measure how the score of each method changes with both.
+
 \paragraph{Dose--volume criteria.} The mean-tail-dose of Romeijn et al.~\cite{romeijn2006} (an upper CVaR) is a
 tractable convex alternative to bounds on DVH points; Engberg et al.~\cite{engberg2017} showed that such objectives
 can dominate penalty-based plans; Fu et al.~\cite{fu2019} use a conservative convex restriction and Maass et
