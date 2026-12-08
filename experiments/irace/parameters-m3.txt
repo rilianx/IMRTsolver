@@ -1,0 +1,17 @@
+# matRad-style comparator (matrad_baseline.py): weights relative to the PTV squared deviation, OAR thresholds,
+# PTV reference and hot-spot penalty; 5 levels, 500 L-BFGS-B iterations (fixed)
+# name  switch    type  values
+wb      "wb "     r,log (0.001, 10)
+wr      "wr "     r,log (0.001, 10)
+tb      "tb "     r     (10, 75)
+tr      "tr "     r     (10, 75)
+dref    "dref "   r     (72, 82)
+whot    "whot "   r,log (0.01, 100)
+dhot    "dhot "   r     (74, 84)
+# m3: matRad objectives aligned with the GS (mean dose of bladder and rectum, max DVH of the rectum V(ddvh) <= 15 %)
+# and the fluence bound of the FMO (0 = none); segment weight optimization on (runner-m2.sh)
+wbm     "wbm "    r,log (0.0001, 1)
+wrm     "wrm "    r,log (0.0001, 1)
+wdvh    "wdvh "   r,log (0.001, 100)
+ddvh    "ddvh "   r     (60, 80)
+xmax    "xmax "   c     (28, 56, 0)

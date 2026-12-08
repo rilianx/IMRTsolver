@@ -9,7 +9,9 @@
 1. FMO: min  mean_PTV (d - dref)^2 + whot mean_PTV max(d - dhot, 0)^2 + wb mean_bladder max(d - tb, 0)^2
              + wr mean_rectum max(d - tr, 0)^2,  x >= 0   (matRad's squared deviation / squared overdosing objectives,
    normalized by the number of voxels), L-BFGS-B on all voxels, 0 <= x <= 28 (the maximum intensity of the model).
-   Defaults: matRad's prostate weights (PTV 1000, OARs 300 -> wb = wr = 0.3).
+   Defaults: matRad's prostate weights (PTV 1000, OARs 300 -> wb = wr = 0.3). Optional matRad objectives aligned
+   with the GS: + wbm mean_bladder d + wrm mean_rectum d (mean dose) + wdvh max-DVH of the rectum (V(ddvh) <= vdvh %:
+   squared overdose above ddvh of the voxels colder than D_vdvh); upper bound --xmax (28 by default, 0 = none).
 2. Sequencing: per beam, the fluence is stratified into `levels` equal steps of its maximum (Xia & Verhey; matRad's
    default photon sequencing); each level is a binary layer delivered with one segment per run of open beamlets
    needed in the worst row: segments = sum over layers of the maximum number of runs of a row.
@@ -36,13 +38,21 @@ def objective(mats, x, a):
     e = dp - a.dref; h = np.maximum(dp - a.dhot, 0); ob = np.maximum(db - a.tb, 0); orr = np.maximum(dr - a.tr, 0)
     val = (e @ e + a.whot * (h @ h)) / npv + a.wb * (ob @ ob) / nb + a.wr * (orr @ orr) / nr
     g = 2 * (P.T @ (e + a.whot * h)) / npv + 2 * a.wb * (B.T @ ob) / nb + 2 * a.wr * (R.T @ orr) / nr
+    wbm, wrm, wdvh = getattr(a, "wbm", 0.0), getattr(a, "wrm", 0.0), getattr(a, "wdvh", 0.0)
+    if wbm or wrm:  # matRad's mean dose objectives (linear)
+        val += wbm * db.mean() + wrm * dr.mean()
+        g = g + wbm * np.asarray(B.sum(axis=0)).ravel() / nb + wrm * np.asarray(R.sum(axis=0)).ravel() / nr
+    if wdvh:  # matRad's max DVH objective on the rectum: V(ddvh) <= vdvh %; squared overdose of the voxels between
+        dv = np.quantile(dr, 1 - a.vdvh / 100)   # ddvh and the dose D_v of the vdvh % hottest
+        o = np.where((dr > a.ddvh) & (dr < dv), dr - a.ddvh, 0.0)
+        val += wdvh * (o @ o) / nr; g = g + 2 * wdvh * (R.T @ o) / nr
     return val, g
 
 def fmo(mats, a):
     P = mats[2]; f = lambda x: objective(mats, x, a)
     n = P.shape[1]
     x0 = np.full(n, a.dref / max(1e-9, float((P @ np.ones(n)).mean())))
-    r = minimize(f, x0, jac=True, method="L-BFGS-B", bounds=[(0, MAXI)] * n, options={"maxiter": a.maxiter})
+    r = minimize(f, x0, jac=True, method="L-BFGS-B", bounds=[(0, getattr(a, "xmax", MAXI) or None)] * n, options={"maxiter": a.maxiter})
     return r.x
 
 def sequence(x, rows, offsets, levels):
@@ -121,7 +131,7 @@ def run(inst, a, out_dir=None, fm=False):
     res = dict(instance=os.path.basename(inst)[:-4], swo=bool(a.swo), gs=gs, adm=bool(adm), scale=hi, segments=segs, mu=mu,
                cpu_fmo=t1 - t0, cpu_total=t2 - t0, gs_continuous=ev(x)[0],
                criteria={f"{s['type']}{s['x']:g}_o{s['organ']}": v for s, v in zip(scores, vals)},
-               params={k: getattr(a, k) for k in ("levels", "wb", "wr", "tb", "tr", "dref", "whot", "dhot", "maxiter", "swo")})
+               params={k: getattr(a, k) for k in ("levels", "wb", "wr", "tb", "tr", "dref", "whot", "dhot", "maxiter", "swo", "wbm", "wrm", "wdvh", "ddvh", "vdvh", "xmax")})
     if out_dir:
         json.dump(res, open(os.path.join(out_dir, res["instance"] + ".json"), "w"), indent=1)
         if fm:
@@ -139,6 +149,11 @@ if __name__ == "__main__":
         ap.add_argument("--" + k, type=float, default=v)
     ap.add_argument("--maxiter", type=int, default=500)
     ap.add_argument("--swo", type=int, default=0, help="1: segment weight optimization after sequencing")
+    ap.add_argument("--wbm", type=float, default=0.0, help="weight of the bladder mean dose (matRad mean dose objective)")
+    ap.add_argument("--wrm", type=float, default=0.0, help="weight of the rectum mean dose")
+    ap.add_argument("--wdvh", type=float, default=0.0, help="weight of the rectum max DVH objective V(ddvh) <= vdvh %%")
+    ap.add_argument("--ddvh", type=float, default=75.0); ap.add_argument("--vdvh", type=float, default=15.0)
+    ap.add_argument("--xmax", type=float, default=MAXI, help="fluence upper bound of the FMO (0: none)")
     a = ap.parse_args()
     if a.one:
         r = run(a.one, a); print(r["gs"]); sys.exit()
