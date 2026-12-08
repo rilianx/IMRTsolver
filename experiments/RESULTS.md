@@ -763,3 +763,20 @@ V50-V70 recto menores con matRad; propuesto con muchos menos puntos calientes (P
 
 Prueba en TRT001_01: FMO cuadrática (élite 58) + nuestro redondeo da −0.037, frente a −0.081 de la LP con CVaR
 redondeada. Por ser peor el punto de partida, se decidió no correr la campaña (el script queda para referencia).
+
+### Con optimización de pesos de segmentos (--swo 1; irace scenario-m2, élite 59) y MU corregidas
+
+MU = suma de los pesos de los segmentos (antes se contaba el máximo por haz, que subestima cuando un nivel tiene varios
+segmentos). Reejecución: matrad_seq_* (élite 58, sin swo) y matrad_swo_* (élite 59: wb 0.0018, wr 0.0228, tb 23.28,
+tr 12.74, dref 75.54, whot 30.1, dhot 79.34).
+
+| | CERR | TRT |
+|---|---|---|
+| seq (sin swo) | -0.0648, 47 segs, MU 212 | -0.0813, 44 segs, MU 220 |
+| swo | -0.1063, 42 segs, MU 174 | -0.1212, 43 segs, MU 211 |
+| propuesto | -0.1526, ≤25 segs, MU 81 | -0.1409, MU 93 |
+
+swo vs propuesto: CERR 14/14 para el propuesto; TRT 34/40 (6 pierde), p=3e-9. Por paciente +0.046 (CERR), +0.051, +0.011,
++0.006, +0.011 (TRT001,2,3,5); TRT004 -0.131 vs -0.050 (ambos admisibles).
+Indicadores (indicators_matradswo_v3_*.csv): recto Dmean 27.5 vs 30.2 (CERR) y 23.6 vs 28.7 (TRT) a favor de matRad+swo,
+V50-V70 recto también; propuesto mejor en vejiga (30.9 vs 32.8, 30.7 vs 34.0), V75 recto/vejiga, HI, Dmax, V107.

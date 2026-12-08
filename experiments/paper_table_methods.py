@@ -23,9 +23,9 @@ def fmo(dirn, key, ds):
         if j["instance"].startswith("TRT004") or j["instance"].startswith("TRT") != (ds == "trt"): continue
         d[j["instance"]] = j[key]["gs"]; t.append(j["cpu_fmo"] + (j["cpu_round"] if key == "rounded" else 0))
     return d, st.mean(t), [sum(v >= 0.5 for v in d.values()), len(d)]
-def matrad(ds):
+def matrad(ds, v):
     d, t = {}, []
-    for f in glob.glob(f"{R}/matrad_{ds}/*.json"):
+    for f in glob.glob(f"{R}/matrad_{v}_{ds}/*.json"):
         j = json.load(open(f))
         if j["instance"].startswith("TRT004"): continue
         d[j["instance"]] = j["gs"]; t.append(j["cpu_total"])
@@ -35,7 +35,8 @@ for ds in ("cerr", "trt"):
     rows = [("z (irace, previous tuning)", *camp(f"curvef_z_{ds}")), ("z (irace, retuned)", *camp(f"z2_{ds}")), ("GS ILS, uniform start", *camp(f"curvef_uni_{ds}")),
             ("continuous FMO, all voxels (not deliverable)", *fmo("fmo_ptv_cpu", "fmo", ds)),
             ("rounded FMO (final pipeline)", *fmo("fmo_v3", "rounded", ds)),
-            ("matRad-style: quadratic FMO + sequencing (irace)", *matrad(ds)),
+            ("matRad-style: FMO + sequencing (irace)", *matrad(ds, "seq")),
+            ("matRad-style: + segment weight opt. (irace)", *matrad(ds, "swo")),
             ("FMO + GS ILS (final)", ref, tref, naref)]
     print(f"\n{ds}")
     for lab, d, t, na in rows:
