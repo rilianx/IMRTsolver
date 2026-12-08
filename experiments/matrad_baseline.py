@@ -13,28 +13,33 @@
 2. Sequencing: per beam, the fluence is stratified into `levels` equal steps of its maximum (Xia & Verhey; matRad's
    default photon sequencing); each level is a binary layer delivered with one segment per run of open beamlets
    needed in the worst row: segments = sum over layers of the maximum number of runs of a row.
+2b. (--swo 1) Segment weight optimization, a simplified direct aperture optimization (matRad's DAO also moves the
+   leaves): the sequenced segments are fixed and their weights re-optimized (w >= 0) with the objective of step 1.
 3. Normalization: the sequenced plan is scaled by the smallest factor (bisection) that makes it admissible for the GS
    (D95 >= 72.2 Gy), as a planner normalizes a plan to the prescription.
-Output: <out_dir>/<instance>.json (gs of the score file, admissibility, criteria, segments, MU = sum over beams of the
-maximum fluence, in the intensity units of the instance, times) and optionally <instance>-s1.fm (doses, as --output-fm).
+Output: <out_dir>/<instance>.json (gs of the score file, admissibility, criteria, segments, MU = sum of the segment
+weights, in the intensity units of the instance, times) and optionally <instance>-s1.fm (doses, as --output-fm).
 """
 import os, sys, json, time, argparse
 import numpy as np
+import scipy.sparse as sp
 from scipy.optimize import minimize
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lower_bound as LB
 import gscore as G
 from fmo_baseline import station_rows, MAXI
 
-def fmo(mats, a):
+def objective(mats, x, a):
     B, R, P = mats[0], mats[1], mats[2]
     nb, nr, npv = B.shape[0], R.shape[0], P.shape[0]
-    def f(x):
-        dp, db, dr = P @ x, B @ x, R @ x
-        e = dp - a.dref; h = np.maximum(dp - a.dhot, 0); ob = np.maximum(db - a.tb, 0); orr = np.maximum(dr - a.tr, 0)
-        val = (e @ e + a.whot * (h @ h)) / npv + a.wb * (ob @ ob) / nb + a.wr * (orr @ orr) / nr
-        g = 2 * (P.T @ (e + a.whot * h)) / npv + 2 * a.wb * (B.T @ ob) / nb + 2 * a.wr * (R.T @ orr) / nr
-        return val, g
+    dp, db, dr = P @ x, B @ x, R @ x
+    e = dp - a.dref; h = np.maximum(dp - a.dhot, 0); ob = np.maximum(db - a.tb, 0); orr = np.maximum(dr - a.tr, 0)
+    val = (e @ e + a.whot * (h @ h)) / npv + a.wb * (ob @ ob) / nb + a.wr * (orr @ orr) / nr
+    g = 2 * (P.T @ (e + a.whot * h)) / npv + 2 * a.wb * (B.T @ ob) / nb + 2 * a.wr * (R.T @ orr) / nr
+    return val, g
+
+def fmo(mats, a):
+    P = mats[2]; f = lambda x: objective(mats, x, a)
     n = P.shape[1]
     x0 = np.full(n, a.dref / max(1e-9, float((P @ np.ones(n)).mean())))
     r = minimize(f, x0, jac=True, method="L-BFGS-B", bounds=[(0, MAXI)] * n, options={"maxiter": a.maxiter})
@@ -58,6 +63,38 @@ def sequence(x, rows, offsets, levels):
             segs += worst
     return y, segs, mu
 
+def segments_of(y, rows, offsets, levels):
+    """aperture decomposition of the stratified fluence y: for each beam and level k, the binary layer y >= k*step is
+    split into max_row(#runs) segments, segment j opening the j-th run of open beamlets of every row (one leaf pair per
+    row). Returns the segment-beamlet incidence matrix S (beamlets x segments) and the weight of each segment (step)."""
+    cols, w = [], []
+    for st, rws in enumerate(rows):
+        idx = np.concatenate([np.array(r) for r in rws]) + offsets[st]
+        m = y[idx].max()
+        if m <= 0: continue
+        step = m / levels
+        for k in range(1, levels + 1):
+            runs = []
+            for r in rws:
+                rr, cur = [], []
+                for b in r:
+                    if y[b + offsets[st]] >= k * step - 1e-9 * m: cur.append(b + offsets[st])
+                    elif cur: rr.append(cur); cur = []
+                if cur: rr.append(cur)
+                runs.append(rr)
+            for j in range(max((len(rr) for rr in runs), default=0)):
+                cols.append([b for rr in runs if j < len(rr) for b in rr[j]]); w.append(step)
+    S = sp.csc_matrix((np.ones(sum(len(c) for c in cols)), (np.concatenate(cols).astype(int),
+                       np.repeat(np.arange(len(cols)), [len(c) for c in cols]))), shape=(len(y), len(cols)))
+    return S, np.array(w)
+
+def segment_weights(mats, S, w0, a):
+    """segment weight optimization (the aperture shapes fixed): the FMO objective as a function of the weights w >= 0"""
+    ms = [sp.csr_matrix(M @ S) for M in mats]
+    r = minimize(lambda w: objective(ms, w, a), w0, jac=True, method="L-BFGS-B", bounds=[(0, None)] * len(w0),
+                 options={"maxiter": a.maxiter})
+    return r.x
+
 def run(inst, a, out_dir=None, fm=False):
     mats = LB.load(inst); _, scores = G.load_scores(a.scores)
     ev = lambda y: G.gs_relu(scores, [M @ y for M in mats])
@@ -65,7 +102,13 @@ def run(inst, a, out_dir=None, fm=False):
     offsets = np.cumsum([0] + [sum(len(r) for r in rs) for rs in rows])[:-1]
     t0 = time.process_time()
     x = fmo(mats, a); t1 = time.process_time()
-    y, segs, mu = sequence(x, rows, offsets, a.levels)
+    y, segs, _ = sequence(x, rows, offsets, a.levels)
+    S, w = segments_of(y, rows, offsets, a.levels)  # apertures of the sequenced plan
+    assert np.allclose(S @ w, y) and len(w) == segs
+    if a.swo:  # segment weight optimization (simplified direct aperture optimization: shapes fixed)
+        w = segment_weights(mats, S, w, a); w[w < 1e-6 * max(w.max(), 1e-12)] = 0
+        y = S @ w; segs = int((w > 0).sum())
+    mu = float(w.sum())  # MU: sum of the segment weights (intensity units; several segments per level count apart)
     lo, hi = 1.0, 1.0
     while ev(hi * y)[0] >= 0.5 and hi < 3.0: lo, hi = hi, hi * 1.05
     if lo < hi:
@@ -75,10 +118,10 @@ def run(inst, a, out_dir=None, fm=False):
             else: lo = mid
     y = hi * y; mu *= hi
     gs, adm, vals = ev(y); t2 = time.process_time()
-    res = dict(instance=os.path.basename(inst)[:-4], gs=gs, adm=bool(adm), scale=hi, segments=segs, mu=mu,
+    res = dict(instance=os.path.basename(inst)[:-4], swo=bool(a.swo), gs=gs, adm=bool(adm), scale=hi, segments=segs, mu=mu,
                cpu_fmo=t1 - t0, cpu_total=t2 - t0, gs_continuous=ev(x)[0],
                criteria={f"{s['type']}{s['x']:g}_o{s['organ']}": v for s, v in zip(scores, vals)},
-               params={k: getattr(a, k) for k in ("levels", "wb", "wr", "tb", "tr", "dref", "whot", "dhot", "maxiter")})
+               params={k: getattr(a, k) for k in ("levels", "wb", "wr", "tb", "tr", "dref", "whot", "dhot", "maxiter", "swo")})
     if out_dir:
         json.dump(res, open(os.path.join(out_dir, res["instance"] + ".json"), "w"), indent=1)
         if fm:
@@ -95,6 +138,7 @@ if __name__ == "__main__":
     for k, v in dict(wb=0.3, wr=0.3, tb=50.0, tr=50.0, dref=76.0, whot=1.0, dhot=81.32).items():
         ap.add_argument("--" + k, type=float, default=v)
     ap.add_argument("--maxiter", type=int, default=500)
+    ap.add_argument("--swo", type=int, default=0, help="1: segment weight optimization after sequencing")
     a = ap.parse_args()
     if a.one:
         r = run(a.one, a); print(r["gs"]); sys.exit()

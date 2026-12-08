@@ -6,4 +6,4 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 inst=$4; shift 4
 args=()
 while [ $# -gt 0 ]; do args+=("--$1=$2"); shift 2; done
-cd "$ROOT" && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python3 experiments/matrad_baseline.py --one "$inst" "${args[@]}" | tail -1
+cd "$ROOT" && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python3 experiments/matrad_baseline.py --one "$inst" "${args[@]}" ${MATRAD_EXTRA} | tail -1
