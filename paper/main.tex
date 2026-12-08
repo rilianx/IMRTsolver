@@ -45,8 +45,10 @@ deliverable plan whose level values are re-optimized by a small linear program. 
 instances the method reaches a mean GS of $-0.153$ and $-0.141$ in about one minute, against $-0.029$ and
 $-0.079$ for a quadratic penalty tuned with irace on the same score, $-0.106$ and $-0.121$ for a matRad-style
 two-stage pipeline (quadratic FMO, leaf sequencing and segment weight optimization) tuned in the same way, and $-0.116$/$-0.117$ for the local search from a
-uniform plan; every component is significant in an ablation. The clinical indicators show large organ-at-risk dose
-reductions with PTV coverage and homogeneity within ICRU~83 limits.
+uniform plan; every component is significant in an ablation. The clinical indicators show large reductions of the
+mean rectum and bladder doses and a more homogeneous PTV, but the mean is lowered at the expense of the intermediate
+rectum volumes ($V_{60}$--$V_{70}$ are higher than with the tuned penalty on all CERR and most TRT instances), and
+when the median PTV dose is matched (76~Gy) the advantage in the high-dose volumes ($V_{75}$) disappears.
 \end{abstract}
 
 \section{Introduction}
@@ -314,7 +316,11 @@ baseline. At matched time (the ILS stopped after about 10 seconds) the proposed 
 (better on 14/14) and $-0.135$ on TRT (better on 26/40), so most of its advantage is reached in the time of the
 two-stage pipeline; the full ILS increases the TRT wins to 34/40. The proposed method is better than the full two-stage pipeline on all 14 CERR instances and on 34 of the
 40 TRT instances; per patient the mean difference is $+0.046$ (CERR), $+0.051$, $+0.011$, $+0.006$ and $+0.011$
-(TRT001, 002, 003, 005), so on three TRT patients the two approaches are close. On TRT004 both are admissible,
+(TRT001, 002, 003, 005), so on three TRT patients the two approaches are close. The mean paired difference is
+0.046 on CERR (95\% CI 0.042--0.051 over the 14 beam configurations of the single CERR patient) and 0.020 on TRT
+(0.013--0.026 over the 40 instances; 0.008--0.041 with a bootstrap over the four patients, the unit that matters for
+generalization). The variation over seeds is an order of magnitude smaller: the standard deviation of the final GS
+over the three seeds of an instance is 0.001 on average on CERR and 0.002 on TRT (at most 0.004). On TRT004 both are admissible,
 $-0.131$ vs.\ $-0.050$. The indicators show a different trade-off rather than a uniform advantage
 (\texttt{experiments/indicators.py}): the two-stage plans give a lower rectum dose (mean 27.5 vs.\ 30.2~Gy on CERR and
 23.6 vs.\ 28.7~Gy on TRT, with lower $V_{50}$--$V_{70}$), while the proposed plans give a lower bladder dose (30.9
@@ -403,7 +409,13 @@ The proposed plans reduce the mean rectum dose from 44.2 to 30.2~Gy (CERR) and f
 the mean bladder dose from 45.5 to 30.9~Gy and from 38.2 to 30.7~Gy. Among the indicators that are not in the GS,
 the rectum $V_{75}$ drops from 11.0\% to 5.0\% on CERR (equivalent on TRT, 4.9\% vs.\ 5.2\%, $p=0.31$), the bladder
 $V_{75}$ from 12.7\% to 6.8\% and from 18.3\% to 12.7\%, and PTV homogeneity improves (HI 0.05 vs.\ 0.11 on CERR,
-0.11 vs.\ 0.14 on TRT; $V_{107\%}$ 0.8\% vs.\ 2.0\% on TRT). $D_{98}$ is equivalent ($p=0.33$ on both sets). The
+0.11 vs.\ 0.14 on TRT; $V_{107\%}$ 0.8\% vs.\ 2.0\% on TRT). $D_{98}$ is equivalent ($p=0.33$ on both sets).
+The reduction of the mean rectum dose has a cost in the intermediate dose levels: the rectum $V_{60}$, $V_{65}$
+and $V_{70}$ are higher than with $z$ on all 14 CERR instances (e.g.\ $V_{70}$ 20.6 vs.\ 17.2\%) and on 26, 30 and 32 of
+the 40 TRT instances ($V_{70}$ 13.7 vs.\ 10.3\%). The GS rewards the mean dose and the $V_{75}$ tail of the rectum,
+and the search moves dose from the low-dose region, which dominates the mean, to the 60--70~Gy band, which no
+criterion penalizes. On average these volumes remain within the RTOG 0415 rectum constraints for 79.2~Gy ($V_{60}<50$\%,
+$V_{65}<35$\%, $V_{70}<25$\%), but a GS meant to control them would need explicit criteria at these dose levels. The
 remaining difference is the coverage margin: the proposed plans sit exactly at $D_{95}=72.2$~Gy, since the GS does
 not reward over-coverage, and their median PTV dose is lower ($D_{50}$ 73.6 vs.\ 76.2~Gy on CERR, 75.4 vs.\ 77.1~Gy on
 TRT). Section~\ref{sec:coverage} compares the methods at matched median coverage.
@@ -479,6 +491,18 @@ vs.\ 10\%). The function of $z$ penalizes dose above fixed thresholds in every o
 across structures. The method optimizes the GS it is given; a GS for a new site needs criteria for all relevant
 organs, and choosing them is a clinical decision that the method does not make.
 
+Like the main GS, the CORT GS normalizes coverage with $D_{95}\ge95$\% of the prescription (64.6~Gy), so the
+median PTV dose of the proposed plans is below the prescription (67.1~Gy with v2, against 69.3~Gy for $z$). In
+practice a plan is normalized to the prescription by scaling its monitor units, which keeps the segments and scales
+all doses. Normalizing every plan to $D_{50}=68$~Gy (factors 1.014 for the proposed plans and 0.982 for $z$ with v2)
+leaves the proposed plans with better coverage ($D_{95}$ 65.5 vs.\ 63.5~Gy, so the $z$ plans fall below 95\%) and a
+more homogeneous PTV ($D_2$ 70.6 vs.\ 71.6~Gy), a lower mean bladder dose (27.8 vs.\ 32.5~Gy) and an equivalent mean
+rectum dose (31.5 vs.\ 31.4~Gy, $p=0.47$), but higher intermediate and high rectum volumes ($V_{58}$ 24.6 vs.\ 8.6\%,
+$V_{63}$ 8.9 vs.\ 2.7\%), bladder $V_{67}$ (14.8 vs.\ 11.8\%) and femoral-head and body doses
+(\texttt{experiments/cort/cort\_indicators.py} on the scaled doses). At a common median dose the CORT plans of the
+proposed method are therefore not better than those of $z$ on most OAR indicators; with this GS its advantage on
+this case is the coverage, the homogeneity and the bladder.
+
 \IfFileExists{tables/cort.tex}{\input{tables/cort.tex}}{}
 
 \begin{figure}[htbp]
@@ -506,14 +530,20 @@ Tighter bounds are future work.
 Pareto front; the plans are evaluated on deposition matrices, not recomputed in a treatment planning system; the
 monitor units are measured in intensity units of the model; only the bladder, the rectum and the PTV are
 delineated in CERR and TRT (other organs are evaluated only on the CORT case, where the results depend on how
-the GS treats them, Section~\ref{sec:cort}); and the CERR and TRT data are not public.
+the GS treats them, Section~\ref{sec:cort}); the GS criteria come from the clinical study that defined the score and
+were scaled, not redefined from protocols, for CORT; only prostate cases were studied; the two-stage comparator
+is our reimplementation in the style of matRad (its DAO, which also moves the leaves, was not run); and the CERR and
+TRT data are not public. CERR is a single patient with 14 beam configurations and TRT has four patients, so the
+results generalize across patients only as far as these five patients allow.
 
 \section{Conclusions}
 
 Optimizing a clinical score directly in the space of deliverable intensity-based plans is practical: a sampled
 convex surrogate with a total-variation penalty gives an admissible deliverable plan in a few seconds, and an
-admissibility-aware, gradient-guided ILS turns it into plans with markedly lower organ doses than a tuned
-quadratic penalty, in about one minute per plan. Against a tuned matRad-style two-stage pipeline with segment
+admissibility-aware, gradient-guided ILS turns it into plans with markedly lower mean organ doses than a tuned
+quadratic penalty, in about one minute per plan. The plans follow the priorities of the GS: the intermediate rectum
+volumes, which the score does not penalize, grow, and at matched median dose the high-dose volumes are no better
+than those of the penalty. Against a tuned matRad-style two-stage pipeline with segment
 weight optimization the advantage in GS is smaller and the plans make a different trade-off (lower bladder and
 high-dose volumes and fewer hot spots, higher rectum dose), with fewer segments and monitor units.
 

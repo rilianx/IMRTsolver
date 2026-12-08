@@ -788,3 +788,16 @@ mínimos y cota 28. Mejor media en entrenamiento por cota: 28: -0.112, sin cota:
 Test (matrad_m3e1_*, matrad_m3e20_*): elite 1 = swo (CERR -0.106, TRT 50 inst. -0.107); elite 20 (wdvh 3.84) peor:
 CERR -0.079, TRT -0.103. Conclusión: se mantiene matrad_swo como comparador.
 A tiempo igualado (~10 s): propuesto -0.149 CERR (14/14), -0.135 TRT (26/40) vs swo -0.106/-0.121.
+
+## Respuesta a la reevaluación (2026-12-08): resultados adversos, CORT a D50, IC y reproducibilidad
+- Recto V60/V65/V70 peor que z: CERR 0/14 a favor del propuesto (V70 20.6 vs 17.2 %), TRT 14, 10, 8 de 40 a favor
+  (V70 13.7 vs 10.3 %). Dentro de RTOG 0415 en promedio. Ahora en abstract, indicadores y conclusión.
+- CORT normalizado a D50 = 68 Gy (escala de MU; v2: propuesto x1.014, z x0.982): propuesto D95 65.5 vs 63.5,
+  D2 70.6 vs 71.6, vejiga Dmean 27.8 vs 32.5, recto Dmean 31.5 vs 31.4 (p=0.47), recto V58 24.6 vs 8.6 %, V63 8.9 vs
+  2.7 %, vejiga V67 14.8 vs 11.8 %, cabezas femorales y cuerpo peores. v1: recto mucho peor (V63 41.6 vs 2.6 %).
+- Diferencia matRad-swo menos propuesto (GS): CERR 0.046, IC95 0.042–0.051 (14 configuraciones, 1 paciente);
+  TRT 0.020, IC95 0.013–0.026 (40 inst.), bootstrap por paciente (4) 0.008–0.041.
+- Dispersión entre semillas (3 por instancia): SD media del GS final 0.001 (CERR), 0.002 (TRT), máx 0.004.
+- Reproducibilidad: experiments/summarize_results.py -> experiments/results_summary/ (última línea de cada .conv y
+  cada json, comprimido; results/ completo es 5.6 GB); experiments/cort/REPRODUCE.md + CORT.sha256 (fuente, versiones,
+  checksums de la instancia de 224 MB).
