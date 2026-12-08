@@ -2,7 +2,7 @@
 """Evaluates the real matRad plans (matrad_generic.m output) on our instances with the GS, as matrad_baseline.py:
 the plan (fluence, sequenced or after DAO) is scaled by the smallest factor that makes it admissible (D95 >= 72.2 Gy).
 Writes results/matrad_real_{fmo,seq,dao}_{cerr,trt}/<instance>.json (same fields as matrad_baseline.py).
-  python3 experiments/matrad_real/eval_real.py <instances.txt> <matRad out dir> <ds>[-tuned]
+  python3 experiments/matrad_real/eval_real.py <instances.txt> <matRad out dir> <ds>[-tuned|-irace]
   python3 experiments/matrad_real/eval_real.py --one <instance> <matRad output .mat>   (prints the GS of the DAO plan)"""
 import os, sys, json
 import numpy as np, scipy.io as sio
@@ -51,7 +51,7 @@ for inst in insts:
         segs = {"fmo": None, "seq": int(m["nshapes"]), "dao": int(m["nshapes_dao"])}[stage]
         mu = {"fmo": None, "seq": float(m["mu_seq"]) * hi, "dao": float(m["mu_dao"]) * hi}[stage]
         t = float(m["tfmo"]) + (float(m["tseq"]) if stage != "fmo" else 0) + (float(m["tdao"]) if stage == "dao" else 0)
-        tag, dsn = ("realt", ds[:-6]) if ds.endswith("-tuned") else ("real", ds)
+        tag, dsn = ("realt", ds[:-6]) if ds.endswith("-tuned") else ("realr", ds[:-6]) if ds.endswith("-irace") else ("real", ds)
         d = os.path.join(R, f"matrad_{tag}_{stage}_{dsn}"); os.makedirs(d, exist_ok=True)
         json.dump(dict(instance=name, gs=gs, adm=bool(adm), scale=hi, segments=segs, mu=mu, cpu_total=t,
                        criteria={f"{s['type']}{s['x']:g}_o{s['organ']}": v for s, v in zip(SC, vals)}),
