@@ -859,3 +859,19 @@ y matRad real (R61) con L = 2..5 niveles Xia (run_matrad_real_levels.sh). TRT si
 Interpolado por instancia a igual número de aperturas: CERR propuesto mejor en todas (20: −0.150 vs −0.134; 25: −0.154
 vs −0.137). TRT: 16 aperturas equivalente (13/24 matRad, p=0.79); 20: matRad mejor 25/38 (p=7e−3); 25: −0.147 vs
 −0.139, 31/38 (p=2e−5); 30: 23/25. Las MU no se solapan (76–97 vs 142–207). Figura paper/figs/complexity.pdf.
+
+## matRad con penalización de MU (run_matrad_real_mu.sh, mu_penalty.patch, 2026-12-08)
+
+DAO + λ·Σ pesos de apertura, λ = ρ·f0/MU0 (plan secuenciado), R61, 5 niveles. MU normalizadas a admisibilidad.
+
+| ρ | CERR MU / GS (mejor matRad) | TRT MU / GS (mejor matRad, p) | por paciente TRT (matRad − propuesto) |
+|---|---|---|---|
+| 0 | 165 / −0.141 (1/14) | 203 / −0.150 (33/38, 5e−8) | −0.002 −0.018 −0.011 −0.013 |
+| 0.1 | 114 / −0.142 (1/14) | 142 / −0.149 (34/38) | −0.002 −0.016 −0.009 −0.012 |
+| 0.3 | 96 / −0.140 (1/14) | 115 / −0.142 (24/38, p=0.06) | +0.004 −0.008 −0.002 −0.005 |
+| 1 | 82 / −0.132 (0/14) | 97 / −0.128 (1/38, 3e−10) | +0.016 +0.009 +0.015 +0.006 |
+| 3 | 74 / −0.115 (0/14) | 87 / −0.101 (0/38) | +0.031 +0.037 +0.055 +0.030 |
+| propuesto | 81 / −0.152 | 93 / −0.139 | |
+
+→ A igual MU (~93–97) el propuesto es mejor en todos los pacientes (TRT 37/38). matRad gana en TRT solo con ~2x MU.
+Paper: párrafo Plan complexity, figura (líneas punteadas), abstract, conclusiones, limitaciones.

@@ -47,8 +47,9 @@ $-0.079$ for a quadratic penalty tuned with irace on the same score, $-0.106$ an
 two-stage pipeline (quadratic FMO, leaf sequencing and segment weight optimization) tuned in the same way, and $-0.116$/$-0.117$ for the local search from a
 uniform plan; every component is significant in an ablation. The real matRad with direct aperture optimization and
 objectives tuned with irace on the same score obtains $-0.141$ and $-0.150$: the proposed method is better on CERR
-but worse on TRT (on 33 of 38 instances, by 0.01 on average), also at a matched number of apertures; the
-proposed plans need half the monitor units at any number of segments. The clinical indicators show large reductions of the
+but worse on TRT (on 33 of 38 instances, by 0.01 on average), also at a matched number of apertures, using about
+twice the monitor units; with a monitor-unit penalty that brings matRad to the monitor units of the proposed plans,
+the proposed method is better on every patient (on 37 of 38 TRT instances). The clinical indicators show large reductions of the
 mean rectum and bladder doses and a more homogeneous PTV, but the mean is lowered at the expense of the intermediate
 rectum volumes ($V_{60}$--$V_{70}$ are higher than with the tuned penalty on all CERR and most TRT instances), and
 when the median PTV dose is matched (76~Gy) the advantage in the high-dose volumes ($V_{75}$) disappears.
@@ -367,8 +368,8 @@ apertures with continuous weights, against at most 25 nested segments in the IBO
 units (165 vs.\ 81 on CERR, 204 vs.\ 93 on TRT, in the intensity units of the instances), in 15--18 seconds once its
 objectives are tuned. Therefore, a real planning system with direct aperture optimization and objectives tuned to the
 same score is slightly better than the proposed method on four of the six patients (by 0.002--0.017) and worse on two
-(CERR by 0.012, TRT004 by 0.119); the proposed method needs no tuning of objectives for a new score and gives plans
-with fewer segments and half the monitor units, but it is not better in score than a well-tuned DAO.
+(CERR by 0.012, TRT004 by 0.119), using about twice the monitor units; the proposed method needs no tuning of
+objectives for a new score, and at matched monitor units it is better (below).
 
 \paragraph{Plan complexity.} Since the matRad plans use more apertures, we compared both methods at matched
 complexity (Figure~\ref{fig:complexity}, \texttt{experiments/complexity\_curve.py}): the proposed method with at most
@@ -379,14 +380,23 @@ interpolated in the number of apertures. On CERR the proposed method is better a
 segments it is better than matRad with 32 apertures. On TRT the two are equivalent at 16 apertures ($p=0.79$), and
 from 20 apertures matRad is better (at 25 apertures, $-0.147$ vs.\ $-0.139$, on 31 of 38 instances): additional
 segments improve the proposed plans less than additional apertures improve the DAO plans, whose leaf positions and
-weights are continuous. The monitor units do not overlap: 76--97 for the proposed plans at every $L$ and 142--207
-for matRad, which does not reduce them when it uses fewer apertures.
+weights are continuous. The monitor units, however, do not overlap: 76--97 for the proposed plans at every $L$ and
+142--207 for matRad, which does not reduce them when it uses fewer apertures. Since matRad has no monitor-unit term,
+we added one to its DAO objective, $\lambda\sum_k w_k$ over the aperture weights, with $\lambda = \rho f_0/\mathrm{MU}_0$
+at the sequenced plan and $\rho\in\{0.1, 0.3, 1, 3\}$ (\texttt{matrad\_real/mu\_penalty.patch},
+\texttt{run\_matrad\_real\_mu.sh}; dashed lines in Figure~\ref{fig:complexity}). On TRT, reducing the monitor units
+from 203 to 142 costs matRad little ($-0.149$), but at 115 ($\rho=0.3$) it is equivalent to the proposed method
+($-0.142$ vs.\ $-0.139$, $p=0.06$), and at 97 monitor units ($\rho=1$), about those of the proposed plans (93), it
+is worse on 37 of the 38 instances ($-0.128$ vs.\ $-0.139$) and on every patient (by 0.006--0.016). On CERR it is
+worse at every $\rho$. Thus, at matched monitor units, the proposed method is better on all patients: the DAO
+reaches its higher scores on TRT with about twice the monitor units.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{figs/complexity.pdf}
 \caption{Mean GS against the number of apertures (segments) and the monitor units, for the proposed method with at
 most $L$ levels per station and the real matRad (DAO, objectives tuned on matRad) with $L$ Xia levels (labels).
+Dashed: matRad with five levels and a monitor-unit penalty of increasing weight.
 TRT without TRT004, TRT005\_08 and TRT005\_13.}
 \label{fig:complexity}
 \end{figure}
@@ -612,7 +622,8 @@ monitor units are measured in intensity units of the model; only the bladder, th
 delineated in CERR and TRT (other organs are evaluated only on the CORT case, where the results depend on how
 the GS treats them, Section~\ref{sec:cort}); the GS criteria come from the clinical study that defined the score and
 were scaled, not redefined from protocols, for CORT; only prostate cases were studied; the comparison with the real matRad uses only its
-standard quadratic objectives and its default DAO settings; and the CERR and
+standard quadratic objectives and its default DAO settings, plus a monitor-unit penalty of our own, not
+retuned with irace; and the CERR and
 TRT data are not public. CERR is a single patient with 14 beam configurations and TRT has four patients, so the
 results generalize across patients only as far as these five patients allow.
 
@@ -624,13 +635,14 @@ admissibility-aware, gradient-guided ILS turns it into plans with markedly lower
 quadratic penalty, in about one minute per plan. The plans follow the priorities of the GS: the intermediate rectum
 volumes, which the score does not penalize, grow, and at matched median dose the high-dose volumes are no better
 than those of the penalty. Against an established planning system, matRad with direct aperture optimization, the
-score is not higher: with objectives tuned to the same score, matRad is slightly better on four of the six patients
-and worse on CERR and TRT004, and on the public CORT case a default matRad plan reaches the same score. The proposed
-plans are simpler (at most 25 nested segments, about half the monitor units)
+score is not higher at free monitor units: with objectives tuned to the same score, matRad is slightly better on
+four of the six patients and worse on CERR and TRT004, and on the public CORT case a default matRad plan reaches
+the same score. But matRad needs about twice the monitor units for this; with a monitor-unit penalty that brings
+it to those of the proposed plans, the proposed method is better on every patient. The proposed plans are simpler (at most 25 nested segments, about half the monitor units)
 and, against the two-stage pipeline, make a different trade-off (lower bladder and high-dose volumes and a more homogeneous PTV, higher intermediate
 rectum doses). The contribution is thus a direct and fast way to optimize a clinical score in a deliverable
 plan model, without tuning objectives for the score, that reaches scores close to those of a standard DAO workflow
-tuned for the same score (at most 0.017 worse where it is worse) with simpler plans, rather than a better score.
+tuned for the same score (at most 0.017 worse where it is worse) and better ones at matched monitor units.
 
 \bibliographystyle{plainnat}
 \bibliography{refs}

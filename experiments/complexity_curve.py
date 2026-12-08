@@ -27,14 +27,27 @@ def matrad(ds):
         for f in glob.glob(f"{R}/matrad_{t}_dao_{ds}/*.json"):
             j = json.load(open(f)); out.setdefault(j["instance"], []).append((j["segments"], j["mu"], j["gs"], L))
     return out
+def matrad_mu(ds):  # 5 Xia levels, MU penalty lambda = pen * f0/MU0 in the DAO (run_matrad_real_mu.sh); pen 0 = realr
+    out = {}
+    for pen, t in [(0, "realr"), (0.1, "realrmu01"), (0.3, "realrmu03"), (1, "realrmu1"), (3, "realrmu3")]:
+        for f in glob.glob(f"{R}/matrad_{t}_dao_{ds}/*.json"):
+            j = json.load(open(f)); out.setdefault(j["instance"], []).append((j["segments"], j["mu"], j["gs"], pen))
+    return out
 def interp(pts, k, x):
     p = sorted(pts, key=lambda q: q[k]); xs = [q[k] for q in p]; ys = [q[2] for q in p]
     return float(np.interp(x, xs, ys)) if xs[0] <= x <= xs[-1] else None
 res = {}
 for ds in ("cerr", "trt"):
-    A, B = ours(ds), matrad(ds)
+    A, B, M = ours(ds), matrad(ds), matrad_mu(ds)
     insts = sorted(i for i in A if i in B and not i.startswith("TRT004"))
-    res[ds] = (A, B, insts)
+    res[ds] = (A, B, insts, M)
+    for pen in (0, 0.1, 0.3, 1, 3):
+        k = [(i, [q for q in M[i] if q[3] == pen][0]) for i in insts]; a = [[q for q in A[i] if q[3] == 5][0][2] for i, _ in k]
+        b = [q[2] for _, q in k]; pp = {}
+        for (i, q), y in zip(k, a): pp.setdefault(i[:6] if ds == "trt" else "CERR", []).append(q[2] - y)
+        print(f"  matRad MU penalty {pen:3}: MU {st.mean(q[1] for _, q in k):5.0f} GS {st.mean(b):+.4f} vs proposed {st.mean(a):+.4f}, "
+              f"matRad better {sum(x < y for x, y in zip(b, a))}/{len(b)} p={wilcoxon(a, b).pvalue:.1e}; per patient "
+              + " ".join(f"{p}:{st.mean(v):+.3f}" for p, v in sorted(pp.items())))
     print(f"\n{ds}: {len(insts)} instances")
     for name, D in (("proposed", A), ("matRad", B)):
         for L in sorted({q[3] for i in insts for q in D[i]}):
@@ -52,7 +65,7 @@ if len(sys.argv) > 1:
     C, TEXT, GRID = {"proposed": "#257de0", "matRad": "#f47230"}, "#1f1f1f", "#e3e3e3"
     fig, axs = plt.subplots(2, 2, figsize=(7, 5.2), dpi=200)
     for r, ds in enumerate(("cerr", "trt")):
-        A, B, insts = res[ds]
+        A, B, insts, M = res[ds]
         for c, (k, xl) in enumerate(((0, "apertures (segments)"), (1, "MU (intensity units)"))):
             ax = axs[r][c]; ax.grid(color=GRID, linewidth=0.8); ax.set_axisbelow(True)
             for name, D in (("proposed", A), ("matRad", B)):
@@ -60,6 +73,10 @@ if len(sys.argv) > 1:
                 m = [(st.mean(p[k] for i in insts for p in D[i] if p[3] == L), st.mean(p[2] for i in insts for p in D[i] if p[3] == L)) for L in Ls]
                 ax.plot(*zip(*m), color=C[name], marker="o", markersize=4, linewidth=2, label=name if name == "proposed" else "matRad DAO (tuned)")
                 for L, (x, y) in zip(Ls, m): ax.annotate(str(L), (x, y), textcoords="offset points", xytext=(3, 3), fontsize=6, color=C[name])
+            if k == 1:
+                m = [(st.mean(q[1] for i in insts for q in M[i] if q[3] == pen), st.mean(q[2] for i in insts for q in M[i] if q[3] == pen)) for pen in (0, 0.1, 0.3, 1, 3)]
+                ax.plot(*zip(*m), color=C["matRad"], linestyle="--", marker="s", markersize=3, linewidth=1.5, label="matRad, MU penalty")
+                ax.legend(fontsize=6, frameon=False, loc="upper right")
             ax.set_xlabel(xl, fontsize=8, color=TEXT); ax.tick_params(labelsize=7)
             if c == 0: ax.set_ylabel(f"{ds.upper()}: mean GS", fontsize=8, color=TEXT)
             for s in ("top", "right"): ax.spines[s].set_visible(False)
