@@ -57,6 +57,7 @@ for f = 3:numel(args)
   t1 = tic; r = matRad_fluenceOptimization(dij, cst, pln); tfmo = toc(t1); w_fmo = r.w;
   t2 = tic; r = matRad_sequencing(r, stf, dij, pln); tseq = toc(t2); w_seq = r.w;
   nshapes = r.apertureInfo.totalNumOfShapes; mu_seq = sum(arrayfun(@(b) sum([b.shape.weight]), r.apertureInfo.beam));
+  global MUPEN_LAMBDA; MUPEN_LAMBDA = [];  % MU penalty (mu_penalty.patch, env MATRAD_MUPEN), reset per instance
   t3 = tic; [~, optimizer] = matRad_directApertureOptimization(dij, cst, r.apertureInfo, r, pln); tdao = toc(t3);
   ai = matRad_OptimizationProblemDAO.matRad_daoVec2ApertureInfo(r.apertureInfo, optimizer.wResult);  % see matrad_cort.m
   w_dao = ai.bixelWeights; mu_dao = sum(arrayfun(@(b) sum([b.shape.weight]), ai.beam));

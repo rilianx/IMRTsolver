@@ -1,0 +1,30 @@
+diff --git a/matRad/optimization/@matRad_OptimizationProblemDAO/matRad_objectiveFunction.m b/matRad/optimization/@matRad_OptimizationProblemDAO/matRad_objectiveFunction.m
+index a32723e..6ab6a12 100644
+--- a/matRad/optimization/@matRad_OptimizationProblemDAO/matRad_objectiveFunction.m
++++ b/matRad/optimization/@matRad_OptimizationProblemDAO/matRad_objectiveFunction.m
+@@ -39,3 +39,11 @@ apertureInfo = optiProb.apertureInfo;
+ 
+ % bixel based objective function calculation
+ f = matRad_objectiveFunction@matRad_OptimizationProblem(optiProb,apertureInfo.bixelWeights,dij,cst);
++% MU penalty (IMRT GS study): lambda * sum of the aperture weights, lambda = MATRAD_MUPEN * f0 / MU0 at the first call
++global MUPEN_LAMBDA
++mupen = str2double(getenv('MATRAD_MUPEN'));
++if ~isnan(mupen) && mupen > 0
++  nS = apertureInfo.totalNumOfShapes; mu = sum(apertureInfoVec(1:nS));
++  if isempty(MUPEN_LAMBDA), MUPEN_LAMBDA = mupen * f / max(mu, 1e-12); end
++  f = f + MUPEN_LAMBDA * mu;
++end
+diff --git a/matRad/optimization/@matRad_OptimizationProblemDAO/matRad_objectiveGradient.m b/matRad/optimization/@matRad_OptimizationProblemDAO/matRad_objectiveGradient.m
+index 5b8cf9d..db223aa 100644
+--- a/matRad/optimization/@matRad_OptimizationProblemDAO/matRad_objectiveGradient.m
++++ b/matRad/optimization/@matRad_OptimizationProblemDAO/matRad_objectiveGradient.m
+@@ -71,3 +71,9 @@ g(apertureInfo.totalNumOfShapes+1:end) = ...
+ % correct the sign for the left leaf positions
+ g(apertureInfo.totalNumOfShapes+1:apertureInfo.totalNumOfShapes+apertureInfo.totalNumOfLeafPairs) = ...
+     -g(apertureInfo.totalNumOfShapes+1:apertureInfo.totalNumOfShapes+apertureInfo.totalNumOfLeafPairs);
++% MU penalty (IMRT GS study), see matRad_objectiveFunction
++global MUPEN_LAMBDA
++if ~isnan(str2double(getenv('MATRAD_MUPEN'))) && str2double(getenv('MATRAD_MUPEN')) > 0
++  if isempty(MUPEN_LAMBDA), optiProb.matRad_objectiveFunction(apertureInfoVec,dij,cst); end
++  g(1:apertureInfo.totalNumOfShapes) = g(1:apertureInfo.totalNumOfShapes) + MUPEN_LAMBDA;
++end
