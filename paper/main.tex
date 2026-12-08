@@ -233,7 +233,7 @@ stay unimodal), the same surrogate LP is solved, rounded and scaled again; the b
 TRT: five prostate patients with 14 beam sets each; 20 instances (four per patient) form the training bank for all
 calibrations and the remaining 50 the test set. TRT004 is reported separately: its geometry makes the
 $D_{\max}$ and $D_{95}$ criteria nearly incompatible (with a uniform fluence $D_{\max}/D_{95}=1.38$ against
-1.08--1.13 for the other patients), and the tuned penalty baseline is not admissible in 20\% of its runs.
+1.08--1.13 for the other patients); its 10 test instances are excluded from the averages and discussed apart.
 
 
 \paragraph{Baselines.} (i) $z$: the quadratic penalty with lower and upper dose targets per structure, minimized by
@@ -245,7 +245,8 @@ candidates 11, acceptance threshold $10^{-5}$, neighborhood probabilities) were 
 \paragraph{Protocol.} Three seeds per instance and 50\,000 evaluations per run (10\,000 for the ablation of the
 ILS components, as in our previous ablation); one thread per run, four runs in parallel on a 4-core machine.
 Values are the GS of the best plan (Eq.~\eqref{eq:gs}), averaged over seeds and then over instances; comparisons
-are paired by instance with the Wilcoxon signed-rank test. Times are CPU seconds and include the FMO and rounding.
+are paired by instance with the Wilcoxon signed-rank test, and the main comparisons are also analyzed per patient
+with a linear mixed model (Section~\ref{sec:results}). Times are CPU seconds and include the FMO and rounding.
 
 \section{Results}\label{sec:results}
 
@@ -286,6 +287,20 @@ tuned penalty $z$ and than the GS ILS from a uniform plan on every CERR instance
 instances. The ILS improves the rounded FMO by 0.02 (CERR) and 0.05 (TRT). On TRT it is statistically equivalent to
 the continuous FMO, which is not deliverable and needs 3--6 minutes; on CERR the continuous FMO remains better,
 which quantifies the cost of deliverability (five levels, unimodal rows).
+
+\paragraph{Per-patient analysis.} The 54 instances come from six patients (CERR and TRT001--TRT005), so instances of
+the same patient are not independent. Per patient, the mean GS difference of $z$ minus the proposed method is
+$+0.124$ (CERR), $+0.080$, $+0.042$, $+0.053$ and $+0.085$ (TRT001, 002, 003, 005), with 95\% intervals over the beam
+sets that exclude zero, and the proposed method is better on every instance. A linear mixed model on all runs, with a
+random intercept and a random method effect per patient and a random intercept per instance, estimates the
+advantage over $z$ at $0.077$ $[0.049, 0.104]$ ($p<10^{-7}$) and over the uniform-start ILS at $0.027$
+$[0.015, 0.039]$ ($p<10^{-4}$) (\texttt{experiments/stats\_patient.py}). With TRT004 included the proposed method is
+better on all six patients (sign test $p=0.031$).
+
+\paragraph{TRT004.} On the patient where $D_{\max}$ and $D_{95}$ nearly conflict, all 30 runs of $z$ are not
+admissible (mean GS $1.04$), whereas all 30 runs of the proposed method are admissible (mean GS $-0.131$; the
+uniform-start ILS reaches $-0.080$). The FMO warm start, which imposes coverage as a convex constraint, places the
+search in the admissible region from the first iteration.
 
 \subsection{Quality over time}
 
@@ -343,8 +358,10 @@ equivalent quality, 15 times faster).
 
 \subsection{Clinical indicators}
 
-Since each method optimizes its own objective, a better GS alone could be expected. Table~\ref{tab:indicators}
-and Figure~\ref{fig:dvh} therefore compare indicators that neither method optimizes directly (\texttt{experiments/indicators.py}).
+Since the proposed method optimizes the GS, a better GS alone could be expected. Table~\ref{tab:indicators} and
+Figure~\ref{fig:dvh} report standard dosimetric indicators (\texttt{experiments/indicators.py}). Some of them are GS
+criteria (the mean rectum and bladder doses, $D_{95}$, $D_{\max}$), so their improvement is expected by construction;
+the volume indicators ($V_{50}$--$V_{80}$), $D_{98}$, $D_{50}$ and the homogeneity index are not in the GS.
 The proposed plans reduce the mean rectum dose from 51.8 to 30.2~Gy (CERR) and from 41.2 to 28.7~Gy (TRT), and
 the mean bladder dose from 44.6 to 30.9~Gy and from 37.8 to 30.7~Gy; the rectum $V_{75}$ drops from 13.3\% to 5.0\%
 (CERR) and from 7.0\% to 5.2\% (TRT), and $V_{50}$--$V_{75}$ improve on almost every instance. The price is
