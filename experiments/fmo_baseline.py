@@ -10,6 +10,7 @@
    (L2 unimodal regression, so every intensity level is a contiguous segment of the row) and the intensities
    quantized to at most 5 positive integer levels (1-D k-means). The fluence is scaled by the smallest factor
    >= 1 (bisection) such that the quantized plan is admissible (D95 >= 72.2).
+Env FMO_QUAD=wb,wr,tb,tr,dref,whot,dhot: step 1 is the matRad-style quadratic FMO of matrad_baseline.py (all voxels).
 Writes <out_dir>/<instance>.plan (input of the solver: --initial-plan) and <out_dir>/<instance>.json.
 """
 import os, sys, json, time, argparse
@@ -204,7 +205,12 @@ def one(args):
     tv = None
     if tv_lam > 0:   # neighbor beamlets of every row
         tv = ([(offsets[s_] + r[j], offsets[s_] + r[j + 1]) for s_, rs in enumerate(rows) for r in rs for j in range(len(r) - 1)], tv_lam)
-    x, status = solve_fmo(scores, lp_mats, time_limit, tv=tv)
+    if os.environ.get("FMO_QUAD"):  # matRad-style quadratic FMO instead of the LP (start of the ILS; matrad_baseline.py)
+        import argparse as _ap, matrad_baseline as MB
+        q = dict(zip(("wb", "wr", "tb", "tr", "dref", "whot", "dhot"), map(float, os.environ["FMO_QUAD"].split(","))))
+        x, status = MB.fmo(mats, _ap.Namespace(maxiter=500, **q)), "quadratic"
+    else:
+        x, status = solve_fmo(scores, lp_mats, time_limit, tv=tv)
     if unimodal_fmo:  # second LP: each row monotone up to the mode of the unimodal regression of x, then down
         order = []
         for s_, rs in enumerate(rows):

@@ -67,3 +67,31 @@
 |x|         17|         17|          2|  -0.09713844391|        289|00:00:18|+0.89|0.89|0.1515|
 |x|         18|         17|          2|   -0.1000245241|        306|00:00:16|+0.89|0.90|0.1464|
 |x|         19|         17|          2|   -0.1028454507|        323|00:00:41|+0.90|0.90|0.1470|
+|-|         20|          2|          2|   -0.1024960310|        340|00:01:01|-0.01|0.04|0.5053|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+Best-so-far configuration:           2    mean value:    -0.1024960310
+Description of the best-so-far configuration:
+  .ID.     wb     wr      tb     tr    dref   whot    dhot .PARENT.
+2    2 0.0056 0.0171 11.1524 19.656 75.7051 0.1277 74.4201       NA
+
+# 2026-12-08 12:15:40 UTC: Elite configurations (first number is the configuration ID; listed from best to worst according to the sum of ranks):
+      wb     wr      tb     tr    dref   whot    dhot
+2 0.0056 0.0171 11.1524 19.656 75.7051 0.1277 74.4201
+6 0.0011 0.0318 27.6875 21.440 77.2929 0.0798 80.6672
+# 2026-12-08 12:15:40 UTC: Iteration 2 of 4
+# experimentsUsed: 340
+# remainingBudget: 1160
+# currentBudget: 386
+# nbConfigurations: 19
+# Markers:
+     x No test is performed.
+     c Configurations are discarded only due to capping.
+     - The test is performed and some configurations are discarded.
+     = The test is performed but no configuration is discarded.
+     ! The test is performed and configurations could be discarded but elite configurations are preserved.
+     . Alive configurations were already evaluated on this instance and nothing is discarded.
+     : All alive configurations are elite, but some need to be evaluated on this instance.
+
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
+| |   Instance|      Alive|       Best|       Mean best| Exp so far|  W time|  rho|KenW|  Qvar|
++-+-----------+-----------+-----------+----------------+-----------+--------+-----+----+------+
