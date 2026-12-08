@@ -49,7 +49,7 @@ uniform plan; every component is significant in an ablation. The real matRad wit
 objectives tuned with irace on the same score obtains $-0.141$ and $-0.150$: the proposed method is better on CERR
 but worse on TRT (on 33 of 38 instances, by 0.01 on average), also at a matched number of apertures, using about
 twice the monitor units; with a monitor-unit penalty that brings matRad to the monitor units of the proposed plans,
-the proposed method is better on every patient (on 37 of 38 TRT instances). The clinical indicators show large reductions of the
+the proposed method is better on every patient and on all 38 TRT instances. The clinical indicators show large reductions of the
 mean rectum and bladder doses and a more homogeneous PTV, but the mean is lowered at the expense of the intermediate
 rectum volumes ($V_{60}$--$V_{70}$ are higher than with the tuned penalty on all CERR and most TRT instances), and
 when the median PTV dose is matched (76~Gy) the advantage in the high-dose volumes ($V_{75}$) disappears.
@@ -74,18 +74,34 @@ the continuous FMO. Plan quality scores, in turn, have been used as rewards to t
 not as the objective of the fluence search itself; their non-convexity is usually given as the reason to use them
 only for evaluation~\cite{landers2019}.
 
-This paper optimizes a clinical score directly in the space of deliverable plans. Our contributions are:
+A second concern is the cost of delivering the plan. Highly modulated fluences need many apertures and many
+monitor units (MU), which lengthen the treatment, increase the leakage dose to the rest of the body and make the
+plan harder to verify~\cite{hall2003,mcniven2010}; reducing the MU usually costs plan quality, and the trade-off
+can be steep~\cite{craft2007}. Standard workflows, FMO followed by sequencing or DAO, do not control the MU unless a
+term is added to the objective, whose weight is one more parameter to tune.
+
+This paper optimizes a clinical score directly in the space of deliverable plans of an intensity-based model
+(integer intensities, at most five levels per beam, unimodal leaf rows), whose plans are delivered with at most five
+nested segments per beam. We compare the method with a real planning system, matRad with direct aperture
+optimization~\cite{wieser2017}, whose objectives we tune with irace on the same score. At free MU the tuned DAO
+reaches a slightly better score on four of six patients using about twice the MU; at the MU of the proposed plans
+it is worse on every patient. Our contributions are:
 \begin{enumerate}
 \item The \emph{Global Score}, a sum of normalized dose--volume criteria with tumor coverage as an admissibility
 condition and criteria (rectum high-dose tail, PTV hot spots) that only count for admissible plans
 (Section~\ref{sec:gs}).
 \item An iterated local search (ILS) over integer intensities with at most five levels per beam, guided by the
 gradient of the GS, with a gradient-ranked swap move and an exact admissibility filter (Section~\ref{sec:ils}).
+It optimizes the score itself, so it needs no tuning of objective weights for a new score.
 \item A fast warm start: a linear-programming surrogate of the GS solved on a 10\% voxel sample with a total-variation
 penalty, and a rounding procedure (unimodal regression, quantization, level LP, scaling) that yields an admissible
 deliverable plan in a few seconds (Section~\ref{sec:fmo}).
-\item An evaluation on 54 prostate instances against a quadratic penalty tuned with irace on the same score, with an
-ablation of every component, quality--time curves and clinical indicators (Sections~\ref{sec:setup}--\ref{sec:results}).
+\item An evaluation on 54 prostate instances from six patients and on the public CORT case, against a quadratic
+penalty and a matRad-style two-stage pipeline tuned with irace on the same score, and against the real matRad with
+DAO, tuned in the same way, at free and matched numbers of apertures and MU; with an ablation of every component,
+quality--time curves and clinical indicators (Sections~\ref{sec:setup}--\ref{sec:results}). The results show that
+the proposed plans reach, with about half the MU, scores that the DAO reaches only with about twice the MU, and that
+the gains in the score come with a different dose trade-off, not a uniform improvement.
 \end{enumerate}
 
 \section{Related work}\label{sec:related}
