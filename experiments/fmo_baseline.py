@@ -24,7 +24,7 @@ import highspy, re
 import scipy.sparse as sp
 
 ROOT = LB.ROOT
-LEVELS, MAXI, DMIN = 5, 28, 72.2
+LEVELS, MAXI, DMIN = int(os.environ.get("FMO_LEVELS", 5)), 28, 72.2  # FMO_LEVELS: complexity curve
 
 def evaluate(scores, mats, x):
     doses = [M @ x for M in mats]
