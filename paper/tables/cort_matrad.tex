@@ -1,0 +1,29 @@
+\begin{table}[t]
+\centering
+\caption{CORT prostate case on matRad's own dose influence matrix (485 beamlets): the real matRad
+(\texttt{experiments/cort/matrad/matrad\_cort.m}; objectives shipped with the case, IPOPT fluence optimization, Xia
+sequencing with five levels and direct aperture optimization) against the proposed method and $z$ (mean over 10 seeds).
+Every plan is normalized by the smallest factor that makes it admissible ($D_{95}=64.6$~Gy). GS v2 (the indicators do
+not depend on the GS version for matRad and $z$; for the proposed method see Table~\ref{tab:cort}). Segments of
+matRad: apertures after DAO, with continuous weights (not restricted to the IBO model).}
+\label{tab:cortmatrad}
+\small
+\begin{tabular}{lrrr}
+\toprule
+indicator & proposed & matRad (DAO) & $z$ \\
+\midrule
+GS v2 & $-0.143$ & $-0.144$ & $-0.115$ \\
+GS v1 (own runs) & $-0.287$ & $-0.236$ & $-0.225$ \\
+PTV $D_{98}$ / $D_{50}$ / $D_2$ & 63.7 / 66.7 / 68.8 & 62.8 / 68.9 / 71.5 & 63.0 / 69.3 / 72.8 \\
+PTV HI & 0.08 & 0.13 & 0.14 \\
+Rectum Dmean & 33.1 & 32.9 & 32.0 \\
+Rectum $V_{58}$ / $V_{63}$ (\%) & 31.6 / 12.4 & 9.5 / 3.7 & 10.2 / 3.8 \\
+Bladder Dmean & 27.4 & 26.0 & 32.6 \\
+Bladder $V_{58}$ / $V_{67}$ (\%) & 23.4 / 8.7 & 18.3 / 12.1 & 26.3 / 15.7 \\
+Femoral heads Dmean / $D_2$ & 16.6 / 43.9 & 13.6 / 41.6 & 11.5 / 35.9 \\
+Body Dmean / $V_{40}$ (\%) & 9.2 / 8.1 & 7.5 / 2.8 & 7.2 / 2.7 \\
+Segments & 24.9 & 33 & 25.0 \\
+CPU time (s) & 46 & 135 & 42 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -801,3 +801,16 @@ A tiempo igualado (~10 s): propuesto -0.149 CERR (14/14), -0.135 TRT (26/40) vs 
 - Reproducibilidad: experiments/summarize_results.py -> experiments/results_summary/ (última línea de cada .conv y
   cada json, comprimido; results/ completo es 5.6 GB); experiments/cort/REPRODUCE.md + CORT.sha256 (fuente, versiones,
   checksums de la instancia de 224 MB).
+
+## matRad real en CORT (Octave 8.4 + IPOPT precompilado, matRad master 008bfd7)
+- experiments/cort/matrad/matrad_cort.m: objetivos de PROSTATE.mat (PTV_68 sq. dev. 68, recto/vejiga sq. over 50
+  p300, body sq. over 30 p100), PTV_56 eliminado, 5 haces, 10 mm, grilla 3 mm, FMO IPOPT -> Xia 5 niveles -> DAO.
+  Bug de matRad: matRad_directApertureOptimization devuelve su entrada; se reconstruye desde optimizer.wResult.
+- Motor común: export_dij.m + build_cort_matrad.py -> data/CORTm (485 beamlets); run_cortm.sh (10 semillas).
+- GS v2 (mismo motor): propuesto -0.143 [-0.147, -0.136], matRad DAO -0.144, matRad FMO continuo -0.154,
+  matRad solo secuenciación -0.115, z -0.115. GS v1: propuesto -0.287, matRad DAO -0.236, z -0.225.
+- matRad DAO vs propuesto (v2): recto V58 9.5 vs 31.6 %, vejiga Dmean 26.0 vs 27.4, cabezas femorales 13.6 vs 16.6,
+  cuerpo 7.5 vs 9.2; propuesto: HI 0.08 vs 0.13, vejiga V67 8.7 vs 12.1, 25 vs 33 segmentos, 46 vs 135 s.
+- Objetivos alineados al GS en matRad (dosis media + max DVH recto): peor (D95 58 Gy, cabezas femorales D2 68 Gy,
+  inadmisible en v2).
+- Conclusión: en CORT un matRad estándar empata con el método en GS v2 y es clínicamente más equilibrado.

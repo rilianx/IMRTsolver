@@ -49,6 +49,8 @@ uniform plan; every component is significant in an ablation. The clinical indica
 mean rectum and bladder doses and a more homogeneous PTV, but the mean is lowered at the expense of the intermediate
 rectum volumes ($V_{60}$--$V_{70}$ are higher than with the tuned penalty on all CERR and most TRT instances), and
 when the median PTV dose is matched (76~Gy) the advantage in the high-dose volumes ($V_{75}$) disappears.
+On the public CORT prostate case, the real matRad with direct aperture optimization and default objectives reaches
+the same score as the proposed method on the same dose engine, with a more balanced plan.
 \end{abstract}
 
 \section{Introduction}
@@ -505,6 +507,26 @@ this case is the coverage, the homogeneity and the bladder.
 
 \IfFileExists{tables/cort.tex}{\input{tables/cort.tex}}{}
 
+\paragraph{Real matRad on CORT.} To compare with an established planning system rather than with our
+reimplementation, we ran matRad~\cite{wieser2017} (master 008bfd7, GNU Octave 8.4 with its precompiled IPOPT) on the
+same case and geometry with the objectives distributed with the case (squared deviation 68~Gy on PTV\_68, squared
+overdosing above 50~Gy on bladder and rectum and above 30~Gy on the body), fluence optimization, Xia sequencing
+with five levels and direct aperture optimization (DAO), which moves the leaves and the weights
+(\texttt{experiments/cort/matrad/}).\footnote{In this version \texttt{matRad\_directApertureOptimization} returns its
+input result unchanged; we rebuild the optimized apertures from the optimizer output.} Since matRad computes its own
+dose influence matrix (485 beamlets instead of the 545 of pyRadPlan), we exported it and reran the proposed method and
+$z$ on it with the same settings (\texttt{experiments/run\_cortm.sh}), so that all plans share the dose engine.
+Table~\ref{tab:cortmatrad} shows that, with GS v2, the matRad plan obtains the same score as the proposed method
+($-0.144$ vs.\ $-0.143$, within the range of the seeds, $-0.147$ to $-0.136$) and is clinically more balanced: lower
+rectum volumes ($V_{58}$ 9.5 vs.\ 31.6\%), mean bladder dose (26.0 vs.\ 27.4~Gy) and femoral-head and body doses, while
+the proposed plan is more homogeneous (HI 0.08 vs.\ 0.13) and has a lower bladder $V_{67}$ and fewer segments, in a
+third of the time. With GS v1 the proposed method is better ($-0.287$ vs.\ $-0.236$), but by trading rectum dose for
+femoral-head dose (Table~\ref{tab:cort}). On this case, therefore, a standard matRad plan with default objectives is
+as good as the proposed method under the GS that does not reward femoral-head sparing; the advantage observed on
+CERR and TRT against a tuned quadratic penalty does not carry over to this comparison.
+
+\IfFileExists{tables/cort_matrad.tex}{\input{tables/cort_matrad.tex}}{}
+
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{figs/dvh_cort_v1.pdf}\\
@@ -531,8 +553,9 @@ Pareto front; the plans are evaluated on deposition matrices, not recomputed in 
 monitor units are measured in intensity units of the model; only the bladder, the rectum and the PTV are
 delineated in CERR and TRT (other organs are evaluated only on the CORT case, where the results depend on how
 the GS treats them, Section~\ref{sec:cort}); the GS criteria come from the clinical study that defined the score and
-were scaled, not redefined from protocols, for CORT; only prostate cases were studied; the two-stage comparator
-is our reimplementation in the style of matRad (its DAO, which also moves the leaves, was not run); and the CERR and
+were scaled, not redefined from protocols, for CORT; only prostate cases were studied; on CERR and TRT the two-stage
+comparator is our reimplementation in the style of matRad, and the real matRad with DAO was run only on CORT, where it
+matches the proposed method; and the CERR and
 TRT data are not public. CERR is a single patient with 14 beam configurations and TRT has four patients, so the
 results generalize across patients only as far as these five patients allow.
 
