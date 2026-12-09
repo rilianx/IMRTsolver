@@ -72,10 +72,10 @@ Convex surrogates of dose--volume criteria (conditional value-at-risk, CVaR, or 
 constraints)~\cite{romeijn2006,engberg2017,fu2019} and non-convex relaxations~\cite{maass2022} address this gap in
 the continuous FMO. Plan quality scores, in turn, are mostly used to evaluate plans~\cite{ventura2016,ventura2020}
 or as rewards to tune penalty weights~\cite{shen2020}; their non-convexity is usually given as the reason not to
-optimize them directly~\cite{landers2019}. Exceptions are the beam angle search of Rocha et al.~\cite{rocha2019},
-driven by a global plan score instead of the FMO value, and a stochastic local search for DAO driven by a global
-score~\cite{perezcaceres2024}, which improved organ sparing over the same search driven by a quadratic penalty on
-four prostate cases.
+optimize them directly~\cite{landers2019}. Exceptions are the beam angle search of Rocha et al.~\cite{rocha2017,rocha2019},
+driven by a global plan score instead of the FMO value, and our previous stochastic local search for
+DAO~\cite{perezcaceres2024}, driven by a global score that separates admissible from non-admissible plans, which
+improved organ sparing over the same search driven by a quadratic penalty.
 
 A second concern is the cost of delivering the plan. Highly modulated fluences need many apertures and many
 monitor units (MU), which lengthen the treatment, increase the leakage dose to the rest of the body and make the
@@ -90,10 +90,10 @@ optimization~\cite{wieser2017}, whose objectives we tune with irace on the same 
 reaches a slightly better score on four of six patients using about twice the MU; at the MU of the proposed plans
 it is worse on every patient. Our contributions are:
 \begin{enumerate}
-\item A version of the \emph{Global Score}~\cite{ventura2016,perezcaceres2024} (a weighted sum of dose--volume
-criteria normalized by their tolerances) suited to optimization: tumor coverage is an admissibility condition, and
-tail criteria (rectum high-dose tail, PTV hot spots) count only for admissible plans and are written as upper CVaRs,
-so that they have a useful gradient (Section~\ref{sec:gs}).
+\item An extension of the admissibility-aware \emph{Global Score} of~\cite{perezcaceres2024} (a weighted sum of
+dose--volume criteria normalized by their tolerances~\cite{rocha2017,ventura2016}, where tumor coverage decides
+admissibility) with tail criteria, a rectum high-dose tail and PTV hot spots, written as upper CVaRs and counted only
+for admissible plans (Section~\ref{sec:gs}).
 \item An iterated local search (ILS) over integer intensities with at most five levels per beam, guided by the
 gradient of the GS, with a gradient-ranked swap move and an exact admissibility filter (Section~\ref{sec:ils}).
 It optimizes the score itself, so it needs no tuning of objective weights for a new score.
@@ -112,7 +112,7 @@ the gains in the score come with a different dose trade-off, not a uniform impro
 
 \paragraph{Deliverability.} DAO optimizes aperture shapes and weights directly~\cite{shepard2002}; column generation
 gives an exact convex formulation over all deliverable apertures~\cite{men2007}, and robust DAO has recently been
-studied in the OR literature~\cite{ripsman2022}. Our intensity-based model sits between FMO plus sequencing and DAO:
+studied in the OR literature~\cite{ripsman2022}. Our intensity-based model, that of~\cite{perezcaceres2021,perezcaceres2024}, sits between FMO plus sequencing and DAO:
 each distinct positive intensity of a beam defines an implicit aperture, and the number of levels bounds the number
 of apertures.
 
@@ -137,9 +137,10 @@ below it, it is a weighted sum.
 \paragraph{Global plan scores.} SPIDERplan~\cite{ventura2016} scores each structure by the ratio of its planned
 dose to its tolerance (or the inverse for the target) and sums the scores with clinical weights; the score was
 validated against the choices of oncologists~\cite{ventura2020}. Rocha et al.~\cite{rocha2019} used such a score to
-drive beam angle optimization, and P\'erez C\'aceres et al.~\cite{perezcaceres2024} to drive the stochastic local
-search for DAO of~\cite{perezcaceres2021}. Our Global Score follows the same ratio form; the differences are the
-admissibility condition, the tail criteria and the search, which works on the score's gradient (Section~\ref{sec:gs}).
+drive beam angle optimization~\cite{rocha2017}, and P\'erez C\'aceres et al.~\cite{perezcaceres2024} to drive the
+stochastic local search for DAO of~\cite{perezcaceres2021}, with a two-tier score: plans that do not reach the PTV
+coverage are penalized, and admissible plans are ranked by the OAR terms. We keep that score and its weights and add
+the tail criteria; the search, the warm start and the comparisons are new (Table~\ref{tab:diff}).
 
 \paragraph{Metaheuristics for DAO.} Our group has studied stochastic local search for DAO~\cite{perezcaceres2021},
 hybrid local search~\cite{moyano2023}, particle swarm optimization tuned with irace~\cite{tello2023} and variable
@@ -156,12 +157,12 @@ search~\cite{perezcaceres2024}. Table~\ref{tab:diff} summarizes the differences 
 \toprule
 work & objective & decision space & algorithm & instances & comparison \\
 \midrule
-\cite{perezcaceres2021} & quadratic penalty & apertures (DAO) & SLS/ILS (apertures, intensities) & prostate & FMO + sequencing \\
+\cite{perezcaceres2021} & quadratic penalty & intensity levels (DAO) & ILS (apertures, intensities), irace & CERR, TRT & FMO + sequencing \\
 \cite{moyano2023} & quadratic penalty & apertures (DAO) & local search + math.\ programming & prostate & \\
 \cite{tello2023} & quadratic penalty & apertures (DAO) & PSO + LP, irace & CERR, TRT001 & FMO + sequencing \\
 \cite{moyano2025} & quadratic penalty & apertures (DAO) & VND, rVNS + LP & CERR, TRT & sequential, matRad DAO \\
-\cite{perezcaceres2024} & global score & apertures (DAO) & SLS of~\cite{perezcaceres2021} & four prostate cases & same SLS on the penalty \\
-this work & Global Score (adm.) & integer intensities, $\le 5$ levels & LP warm start + gradient ILS & CERR, TRT, CORT & tuned penalty, two-stage,\\
+\cite{perezcaceres2024} & global score (adm.) & intensity levels (DAO) & ILS of~\cite{perezcaceres2021}, sampling & CERR, TRT & same ILS on the penalty \\
+this work & GS (adm.) + tail criteria & intensity levels, $\le 5$ & LP warm start + gradient ILS & CERR, TRT, CORT & tuned penalty, two-stage,\\
  & & & & & real matRad DAO (tuned), MU \\
 \bottomrule
 \end{tabular}
@@ -204,9 +205,9 @@ rectum & $D^{\text{high}}_{15}\le$ & 75 & 0.5 & adm.\ (high-dose tail) \\
 \end{table}
 
 \paragraph{Global Score.} We use the ratio form of the global plan score~\cite{ventura2016,ventura2020}, as in the
-score-driven DAO search of~\cite{perezcaceres2024}, with the PTV $D_{95}$ and $D_{\max}$ and the mean bladder and
-rectum doses as base criteria; the admissibility handling and the PTV and rectum tail criteria are added
-here. A plan is \emph{admissible} if every tumor criterion reaches its minimum. With $v_c$ the
+score-driven DAO search of~\cite{perezcaceres2024}, which uses the PTV $D_{95}$ and $D_{\max}$ and the mean bladder
+and rectum doses (below 50~Gy) with the weights of Table~\ref{tab:gs} and separates admissible from non-admissible
+plans; the PTV and rectum tail criteria are added here. A plan is \emph{admissible} if every tumor criterion reaches its minimum. With $v_c$ the
 value of criterion $c$, $w_c$ its weight and $b_c$ its bound,
 \begin{equation}\label{eq:gs}
 \GS(x)=\sum_{c\in\mathcal{T}} w_c\max\!\left(\frac{b_c}{v_c}-1,0\right)
