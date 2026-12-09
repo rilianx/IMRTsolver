@@ -26,7 +26,8 @@
 
 \title{Optimizing a clinically interpretable Global Score for intensity-based IMRT planning:\\
 a sampled convex warm start and an admissibility-aware iterated local search}
-\author{\todo{Authors and affiliations}}
+\author{Ignacio Araya\\
+\small Escuela de Ingenier\'ia Inform\'atica, Pontificia Universidad Cat\'olica de Valpara\'iso, Valpara\'iso, Chile}
 \date{Draft \paperversion, \today}
 
 \begin{document}
@@ -73,7 +74,7 @@ constraints)~\cite{romeijn2006,engberg2017,fu2019} and non-convex relaxations~\c
 the continuous FMO. Plan quality scores, in turn, are mostly used to evaluate plans~\cite{ventura2016,ventura2020}
 or as rewards to tune penalty weights~\cite{shen2020}; their non-convexity is usually given as the reason not to
 optimize them directly~\cite{landers2019}. Exceptions are the beam angle search of Rocha et al.~\cite{rocha2017,rocha2019},
-driven by a global plan score instead of the FMO value, and our previous stochastic local search for
+driven by a global plan score instead of the FMO value, and a previous stochastic local search for
 DAO~\cite{perezcaceres2024}, driven by a global score that separates admissible from non-admissible plans, which
 improved organ sparing over the same search driven by a quadratic penalty.
 
@@ -142,14 +143,14 @@ stochastic local search for DAO of~\cite{perezcaceres2021}, with a two-tier scor
 coverage are penalized, and admissible plans are ranked by the OAR terms. We keep that score and its weights and add
 the tail criteria; the search, the warm start and the comparisons are new (Table~\ref{tab:diff}).
 
-\paragraph{Metaheuristics for DAO.} Our group has studied stochastic local search for DAO~\cite{perezcaceres2021},
+\paragraph{Metaheuristics for DAO.} Previous work at our institution studied stochastic local search for DAO~\cite{perezcaceres2021},
 hybrid local search~\cite{moyano2023}, particle swarm optimization tuned with irace~\cite{tello2023} and variable
 neighborhood search~\cite{moyano2025}, all minimizing a quadratic penalty, and a global-score-driven local
 search~\cite{perezcaceres2024}. Table~\ref{tab:diff} summarizes the differences with this work.
 
 \begin{table}[htbp]
 \centering
-\caption{Previous work of our group on IMRT plan optimization and this work.}
+\caption{Previous work on metaheuristics for DAO and global scores on the same prostate cases, and this work.}
 \label{tab:diff}
 \small
 \begin{adjustbox}{max width=\linewidth}
@@ -327,7 +328,7 @@ the new objectives negligible weights, with the same mean test GS (within
 candidates 11, acceptance threshold $10^{-5}$, neighborhood probabilities) were also tuned with irace on the bank.
 
 \paragraph{Protocol.} Three seeds per instance and 50\,000 evaluations per run (10\,000 for the ablation of the
-ILS components, as in our previous ablation); one thread per run, four runs in parallel on a 4-core machine.
+ILS components, as in the previous ablation); one thread per run, four runs in parallel on a 4-core machine.
 Values are the GS of the best plan (Eq.~\eqref{eq:gs}), averaged over seeds and then over instances; comparisons
 are paired by instance with the Wilcoxon signed-rank test, and the main comparisons are also analyzed per patient
 with a linear mixed model (Section~\ref{sec:results}). Times are CPU seconds and include the FMO and rounding.
@@ -704,6 +705,11 @@ and, against the two-stage pipeline, make a different trade-off (lower bladder a
 rectum doses). The contribution is thus a direct and fast way to optimize a clinical score in a deliverable
 plan model, without tuning objectives for the score, that reaches scores close to those of a standard DAO workflow
 tuned for the same score (at most 0.017 worse where it is worse) and better ones at matched monitor units.
+
+\section*{Acknowledgments}
+The Global Score with admissibility used here was developed with L.\ P\'erez C\'aceres, G.\ Cabrera-Guerrero,
+J.\ Dias and H.\ Rocha~\cite{perezcaceres2024}, and the solver extends the DAO-ILS code of~\cite{perezcaceres2021}.
+\todo{Confirm wording with the co-authors of \cite{perezcaceres2024}; funding.}
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
